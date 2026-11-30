@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+    // Separate output allows production QA alongside an existing dev server.
+    distDir: process.env.NEXT_BUILD_DIR || ".next",
     images: {
         remotePatterns: [
             {

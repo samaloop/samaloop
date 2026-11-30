@@ -9,6 +9,7 @@ import LocalizedLink from "@/components/LocalizedLink";
 import { GB as Uk, ID as Id } from "country-flag-icons/react/3x2";
 import useSWR from "swr";
 import axios from "axios";
+import AccountNavigation from "@/components/auth/AccountNavigation";
 
 const Header = () => {
   const { locale } = useLocale();
@@ -240,6 +241,7 @@ const Header = () => {
                 </button>
               </form>
               {languageSwitcherUI}
+              <AccountNavigation />
             </div>
           </>
         ) : (

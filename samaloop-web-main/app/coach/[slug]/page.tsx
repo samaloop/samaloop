@@ -15,7 +15,7 @@ const getCoach = cache(async (slug: string) => {
     .select("name,consultation_fee,credential(abbreviation),company(slug)", { count: "exact" })
     .eq("slug", slug);
 
-  if (coach.data.length === 0) {
+  if (!coach.data?.length) {
     return notFound();
   } else {
     return coach.data[0];
@@ -25,12 +25,13 @@ const getCoach = cache(async (slug: string) => {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const coach = await getCoach(params.slug);
 
+  const identity = [coach.name, coach.credential?.abbreviation].filter(Boolean);
+  const title = ["Samaloop", identity.join(" ")].filter(Boolean).join(" | ");
+
   return {
-    title: "Samaloop | " + coach.name + " " + coach.credential.abbreviation,
-    description:
-      "Samaloop | " + coach.name + " " + coach.credential.abbreviation,
-    keywords:
-      "Samaloop, Coach, " + coach.name + ",  " + coach.credential.abbreviation,
+    title,
+    description: title,
+    keywords: ["Samaloop", "Coach", ...identity],
     robots: {
       index: true,
       follow: true,

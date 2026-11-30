@@ -3,9 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { IoCheckmarkCircle, IoCardOutline } from "react-icons/io5"; // Tambah icon kartu
 import { t } from "@/helper/helper";
-import { createClientComponentClient } from "@supabase/auth-helpers-nextjs";
+import useSWR from "swr";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { type PublicProfile } from "@/lib/booking/profile";
 // import TermsConditions from "@/app/terms-conditions/page";
-import { PayPalScriptProvider, PayPalButtons } from "@paypal/react-paypal-js";
+
 
 
 const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
@@ -16,11 +19,45 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
   const [registrationId, setRegistrationId] = useState<string | null>(null);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const paymentWindowRef = useRef<Window | null>(null);
-  const supabase = createClientComponentClient();
+  const router = useRouter();
+  const prefix = locale === "en" ? "/en" : "";
+  const modalRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const [profileValidated, setProfileValidated] = useState(false);
+  useEffect(() => { if (!isOpen) setProfileValidated(false); }, [isOpen]);
+  useEffect(() => {
+    if (!isOpen) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    modalRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { closeRef.current(); return; }
+      if (event.key !== "Tab") return;
+      const elements = Array.from(modalRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]') || []);
+      const first = elements[0]; const last = elements[elements.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener("keydown", keydown);
+    return () => { document.body.style.overflow = previousOverflow; document.removeEventListener("keydown", keydown); previous?.focus(); };
+  }, [isOpen]);
+  const [submitError, setSubmitError] = useState("");
+  const { data: account, error: profileError, isLoading: profileLoading } = useSWR<{ profile: PublicProfile; email: string; missing: string[] }>(isOpen ? "/api/account/profile" : null, async (url: string) => {
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) throw new Error(response.status === 401 ? "AUTH_REQUIRED" : "PROFILE_UNAVAILABLE");
+    return response.json();
+  }, { revalidateOnMount: true, dedupingInterval: 0, onSuccess: () => setProfileValidated(true) });
+  const [returnPath, setReturnPath] = useState("");
+  useEffect(() => {
+    if (!isOpen) return;
+    const url = new URL(window.location.href); url.searchParams.set("book", "1");
+    setReturnPath(url.pathname + url.search);
+  }, [isOpen]);
 
   // Tambahkan state ini di dalam komponen CoachingModal
-  const [paymentStep, setPaymentStep] = useState<"FORM" | "CHOOSE" | "XENDIT_PENDING"| "PAYPAL_PENDING" | "MANUAL_INSTRUCTION">("FORM");
-  const adminWhatsApp = "6285770916763"; // Sesuaikan nomor admin
+  const [paymentStep, setPaymentStep] = useState<"FORM" | "CHOOSE" | "XENDIT_PENDING">("FORM");
 
   //fee parsing
   const rawFee = coach?.consultation_fee;
@@ -40,29 +77,24 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
   useEffect(() => {
     let pollingInterval: any;
 
-    if (isSuccess && registrationId && !paymentConfirmed) {
-      console.log("Memulai Polling untuk ID:", registrationId);
-
+    if (isOpen && isSuccess && registrationId && !paymentConfirmed) {
       pollingInterval = setInterval(async () => {
-        const { data } = await supabase
-          .from('coaching_registrations')
-          .select('payment_status')
-          .eq('id', registrationId)
-          .single();
-
-        console.log("Cek Status Database:", data?.payment_status);
-
-        if (data?.payment_status === 'SUCCESS' || data?.payment_status === 'PAID') {
-          setPaymentConfirmed(true);
-          clearInterval(pollingInterval);
-        }
-      }, 2000); // Cek tiap 2 detik
+        try {
+          const response = await fetch(`/api/account/booking/${registrationId}`, { cache: "no-store" });
+          if (response.status === 401) { clearInterval(pollingInterval); setSubmitError(locale === "en" ? "Your session expired. Sign in again to view payment status." : "Sesi Anda berakhir. Masuk kembali untuk melihat status pembayaran."); return; }
+          if (!response.ok) return;
+          const data = await response.json();
+          if (data.payment_status === "SUCCESS" || data.payment_status === "PAID") {
+            setPaymentConfirmed(true); clearInterval(pollingInterval);
+          }
+        } catch { /* Temporary network errors are retried on the next poll. */ }
+      }, 4000); // Cek tiap 2 detik
     }
 
     return () => {
       if (pollingInterval) clearInterval(pollingInterval);
     };
-  }, [isSuccess, registrationId, paymentConfirmed]);
+  }, [isOpen, isSuccess, registrationId, paymentConfirmed, locale]);
 
   // Tutup tab pembayaran Xendit otomatis setelah pembayaran terkonfirmasi
   useEffect(() => {
@@ -84,6 +116,7 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
+    setSubmitError("");
 
     const formData = new FormData(e.currentTarget);
     const focusAreas = formData.getAll("focus_areas");
@@ -105,11 +138,15 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
       session_format: formData.get("session_format"),
       session_frequency: formData.get("session_frequency"),
       readiness_to_start: formData.get("readiness_to_start"),
-      ethics_agreement: formData.get("ethics_agreement") === "on",
-      consistency_agreement: formData.get("consistency_agreement") === "on",
-      terms_conditions: formData.get("terms_conditions") === "on"
+      ethics_agreement: agreed.ethics,
+      consistency_agreement: agreed.consistency,
+      terms_conditions: agreed.terms
     };
 
+    if (!focusAreas.length) {
+      setSubmitError(locale === "en" ? "Select at least one focus area." : "Pilih setidaknya satu area fokus.");
+      setLoading(false); return;
+    }
     try {
       const res = await axios.post('/api/coach_registration', payload);
       if (res.data.paymentUrl) {
@@ -124,7 +161,11 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
         setIsSuccess(true);
       }
     } catch (err) {
-      alert("Gagal memproses pendaftaran.");
+      const code = axios.isAxiosError(err) ? err.response?.data?.error : "BOOKING_FAILED";
+      if (code === "AUTH_REQUIRED") router.push(`${prefix}/login?next=${encodeURIComponent(returnPath)}`);
+      else if (code === "COACH_CANNOT_BOOK") setSubmitError(locale === "en" ? "Coach accounts cannot book sessions." : "Akun coach tidak bisa melakukan booking.");
+      else if (code === "PROFILE_INCOMPLETE") router.push(`${prefix}/account?next=${encodeURIComponent(returnPath)}`);
+      else setSubmitError(code === "PAYMENT_SETUP_FAILED" ? (locale === "en" ? "Your booking is saved, but payment setup failed. Open Booking History and contact admin before booking again." : "Booking tersimpan, tetapi tautan pembayaran belum tersedia. Buka Riwayat Booking dan hubungi admin sebelum membuat booking baru.") : (locale === "en" ? "Could not process your booking. Please check your details and try again." : "Booking belum dapat diproses. Periksa data Anda dan coba lagi."));
     } finally {
       setLoading(false);
     }
@@ -135,38 +176,48 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
 
   return (
 
-    <div className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.7)', zIndex: 9999, backdropFilter: 'blur(4px)' }}>
+    <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="booking-modal-title" className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.7)', zIndex: 9999, backdropFilter: 'blur(4px)' }}>
       <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
         <div className="modal-content border-0 shadow-lg" style={{ borderRadius: '15px' }}>
           <div className="modal-header bg-light p-4">
-            <h4 className="fw-bold mb-0" style={{ color: '#ff7403' }}>{t("Samaloop Discovery Call Form", locale)}</h4>
-            <button type="button" className="btn-close" onClick={onClose}></button>
+            <h4 id="booking-modal-title" className="fw-bold mb-0" style={{ color: '#ff7403' }}>{locale === "en" ? "Book a Coaching Session" : "Booking Sesi Coaching"}</h4>
+            <button type="button" aria-label={locale === "en" ? "Close" : "Tutup"} className="btn-close" onClick={onClose}></button>
           </div>
 
           <div className="modal-body p-4">
-            {paymentStep === "FORM" && (
+            {submitError && <div className="alert alert-danger" role="alert">{submitError} <Link href={`${prefix}/account?tab=history`}>{locale === "en" ? "Booking History" : "Riwayat Booking"}</Link></div>}
+            {paymentStep === "FORM" && !profileError && (profileLoading || !profileValidated) && <p role="status">{locale === "en" ? "Loading your profile…" : "Memuat profil Anda…"}</p>}
+            {paymentStep === "FORM" && (profileError || (account && account.missing.length > 0)) && <div className="alert alert-warning"><p>{locale === "en" ? "Sign in and complete your name, phone number and domicile before booking." : "Masuk dan lengkapi nama, nomor telepon, serta domisili sebelum booking."}</p><Link href={`${prefix}/${profileError?.message === "AUTH_REQUIRED" ? "login" : "account"}?next=${encodeURIComponent(returnPath)}`}>{locale === "en" ? "Continue to My Account" : "Lanjutkan ke Akun Saya"}</Link></div>}
+            {paymentStep === "FORM" && profileValidated && account && !account.missing.length && !profileError && (
               <form onSubmit={handleSubmit} className="row g-3">
                 {/* SEKSI 1: DATA DIRI */}
                 <h6 className="fw-bold border-bottom pb-2" style={{ color: '#ff7403' }}>{t("Personal Information", locale)}</h6>
                 <div className="col-md-6">
-                  <input name="name" className="form-control" placeholder={t("Full Name", locale) as string + " *"} required />
+                  <label htmlFor="booking-name" className="small text-muted mb-1">{t("Full Name", locale)}</label>
+                  <input id="booking-name" readOnly value={account.profile.nama_lengkap} name="name" className="form-control" placeholder={t("Full Name", locale) as string + " *"} required />
                 </div>
                 <div className="col-md-6">
-                  <input name="email" type="email" className="form-control" placeholder={t("Email Address", locale) as string + " *"} required />
+                  <label htmlFor="booking-email" className="small text-muted mb-1">{t("Email Address", locale)}</label>
+                  <input id="booking-email" readOnly value={account.email} name="email" type="email" className="form-control" placeholder={t("Email Address", locale) as string + " *"} required />
                 </div>
                 <div className="col-md-6">
-                  <input name="phone_number" className="form-control" placeholder={t("WhatsApp Number", locale) as string + " *"} required />
+                  <label htmlFor="booking-phone_number" className="small text-muted mb-1">{t("WhatsApp Number", locale)}</label>
+                  <input id="booking-phone_number" readOnly value={account.profile.nomor_telpon || ""} name="phone_number" className="form-control" placeholder={t("WhatsApp Number", locale) as string + " *"} required />
                 </div>
                 <div className="col-md-6">
-                  <input name="domicile" className="form-control" placeholder={t("Domicile", locale) as string + " *"} required />
+                  <label htmlFor="booking-domicile" className="small text-muted mb-1">{t("Domicile", locale)}</label>
+                  <input id="booking-domicile" readOnly value={account.profile.alamat_domisili || ""} name="domicile" className="form-control" placeholder={t("Domicile", locale) as string + " *"} required />
                 </div>
                 <div className="col-md-6">
-                  <input name="position" className="form-control" placeholder={t("Current Position", locale) as string + " *"} required />
+                  <label htmlFor="booking-position" className="small text-muted mb-1">{t("Current Position", locale)}</label>
+                  <input id="booking-position" readOnly value={account.profile.peran_saat_ini || ""} name="position" className="form-control" placeholder={t("Current Position", locale) as string} />
                 </div>
                 <div className="col-md-6">
-                  <input name="organization" className="form-control" placeholder={t("Organization / Company", locale) as string + " *"} required />
+                  <label htmlFor="booking-organization" className="small text-muted mb-1">{t("Organization / Company", locale)}</label>
+                  <input id="booking-organization" readOnly value={account.profile.organisasi_perusahaan || ""} name="organization" className="form-control" placeholder={t("Organization / Company", locale) as string} />
                 </div>
 
+                <div className="col-12"><Link href={`${prefix}/account?next=${encodeURIComponent(returnPath)}`} onClick={onClose}>{locale === "en" ? "Edit Profile" : "Edit Profil"}</Link><p className="small text-muted mt-2">{locale === "en" ? "Personal details are filled from your saved profile." : "Informasi pribadi diisi otomatis dari profil tersimpan Anda."}</p></div>
                 {/* SEKSI 2: TUJUAN & KEBUTUHAN */}
                 <h6 className="fw-bold border-bottom pb-2 mt-4" style={{ color: '#ff7403' }}>{t("Coaching Goals & Needs", locale)}</h6>
                 <div className="col-12">
@@ -266,7 +317,7 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
                       {t("I agree to the applicable terms and conditions *", locale)}
                     </label>
                   </div>
-                  <a href="/terms-conditions" target="_blank" className="small text-primary">{t("Read the terms and conditions Samaloop", locale)}</a>
+                  <a href={`${prefix}/terms-conditions`} target="_blank" rel="noopener noreferrer" className="small text-primary">{t("Read the terms and conditions Samaloop", locale)}</a>
                 </div>
 
                 {/* RINCIAN BIAYA (Bukan dalam bentuk Button) */}
@@ -274,7 +325,7 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
                   <div className="p-3 rounded-3" style={{ backgroundColor: '#fff0e3', border: '1px dashed #dee2e6' }}>
                     <div className="d-flex justify-content-between align-items-center">
                       <div>
-                        <span className="fw-bold d-block" style={{ color: '#0055A5' }}>{t("Initial Consultation Fee", locale)}</span>
+                        <span className="fw-bold d-block" style={{ color: '#0055A5' }}>{locale === "en" ? "Initial Consultation Fee" : "Biaya Konsultasi Awal"}</span>
                         <small className="text-muted">{t("Administrative fee for connecting with the coach and the introductory session via Zoom meeting.", locale)}</small>
                       </div>
                       <div className="text-end">
@@ -309,20 +360,20 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
                       t("Submit Application", locale)
                     )}
                   </button>
-                  {!canSubmit && <p className="text-danger small mt-2 text-end">{t("Please accept the terms to proceed", locale)}</p>}
+                  {!canSubmit && <p className="text-danger small mt-2 text-end">{locale === "en" ? "Accept the agreements above to continue." : "Setujui pernyataan di atas untuk melanjutkan."}</p>}
                 </div>
               </form>
             )}
             {/* STEP 2: PILIH METODE PEMBAYARAN */}
-            {paymentStep === "CHOOSE" && (
+            {paymentStep === "CHOOSE" && !paymentConfirmed && (
               <div className="text-center py-4">
-                <h5 className="fw-bold mb-4">{t("Choose Payment Method", locale)}</h5>
+                <h5 className="fw-bold mb-4">{locale === "en" ? "Complete Your Payment" : "Selesaikan Pembayaran Anda"}</h5>
                 <div className="row g-3">
 
                   {/* OPSI XENDIT */}
                   <div className="col-12">
-                    <div
-                      className="p-3 border rounded-3 shadow-sm d-flex align-items-center justify-content-between"
+                    <button type="button"
+                      className="w-100 bg-white p-3 border rounded-3 shadow-sm d-flex align-items-center justify-content-between"
                       style={{ cursor: 'pointer', borderLeft: '5px solid #0055A5' }}
                       onClick={() => {
                         setPaymentStep("XENDIT_PENDING");
@@ -336,47 +387,10 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
                           <small className="text-muted">Konfirmasi instan via Xendit</small>
                         </div>
                       </div>
-                      <span className="badge bg-primary">Rekomendasi</span>
-                    </div>
+                      <span className="badge bg-primary">{locale === "en" ? "Recommended" : "Rekomendasi"}</span>
+                    </button>
                   </div>
 
-                  {/* OPSI paypal */}
-                   <div className="col-12">
-                    <div
-                      className="p-3 border rounded-3 shadow-sm d-flex align-items-center justify-content-between"
-                      style={{ cursor: 'pointer', borderLeft: '5px solid #0055A5' }}
-                      onClick={() => {
-                        setPaymentStep("PAYPAL_PENDING");
-                        paymentWindowRef.current = window.open(paymentUrl as string, '_blank');
-                      }}
-                    >
-                      <div className="d-flex align-items-center gap-3">
-                        <IoCardOutline size={30} color="#0055A5" />
-                        <div className="text-start">
-                          <p className="mb-0 fw-bold">Paypal</p>
-                          <small className="text-muted">Konfirmasi instan via PayPal</small>
-                        </div>
-                      </div>
-                    </div>
-                  </div> 
-
-
-                  {/* OPSI MANUAL */}
-                  {/* <div className="col-12">
-                    <div
-                      className="p-3 border rounded-3 shadow-sm d-flex align-items-center gap-3"
-                      style={{ cursor: 'pointer', borderLeft: '5px solid #f59e42' }}
-                      onClick={() => setPaymentStep("MANUAL_INSTRUCTION")}
-                    >
-                      <div className="p-2 bg-light rounded text-primary">
-                        <span className="fw-bold">BCA</span>
-                      </div>
-                      <div className="text-start">
-                        <p className="mb-0 fw-bold">Transfer Bank Manual (BCA)</p>
-                        <small className="text-muted">Konfirmasi manual oleh admin</small>
-                      </div>
-                    </div>
-                  </div> */}
                 </div>
               </div>
             )}
@@ -396,35 +410,7 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
                 >
                   Buka Kembali Halaman Xendit
                 </button>
-                <button className="btn btn-link d-block mx-auto mt-2" onClick={() => setPaymentStep("CHOOSE")}>Ganti Metode Pembayaran</button>
-              </div>
-            )}
-
-            {/* STEP 3B: MANUAL INSTRUCTION */}
-            {paymentStep === "MANUAL_INSTRUCTION" && (
-              <div className="text-center py-4">
-                <div className="p-4 bg-light rounded-4 mb-4">
-                  <p className="small text-muted mb-2 text-uppercase fw-bold">Transfer ke Rekening:</p>
-                  <h4 className="fw-bold text-primary mb-1">Bank BCA</h4>
-                  <h3 className="fw-bold mb-1">740 1199 300</h3>
-                  <p className="mb-0">a/n PT Linkar Indonesia Cendekia</p>
-                  <div className="mt-3 p-2 bg-white rounded border border-warning">
-                    <p className="mb-0 small fw-bold text-danger">Nominal: IDR 150.000</p>
-                  </div>
-                </div>
-
-                <p className="small mb-4">Setelah transfer, mohon kirim bukti bayar ke Admin untuk aktivasi akun.</p>
-
-                <div className="d-grid gap-2">
-                  <a
-                    href={`https://wa.me/${adminWhatsApp}?text=Halo%20Admin,%20saya%20sudah%20transfer%20manual%20untuk%20inkuiri%20ID:%20${registrationId}`}
-                    target="_blank"
-                    className="btn btn-success btn-lg fw-bold"
-                  >
-                    Konfirmasi via WhatsApp
-                  </a>
-                  <button className="btn btn-outline-secondary" onClick={() => setPaymentStep("CHOOSE")}>Kembali</button>
-                </div>
+                <button className="btn btn-link d-block mx-auto mt-2" onClick={() => setPaymentStep("CHOOSE")}>{locale === "en" ? "Back" : "Kembali"}</button>
               </div>
             )}
 
@@ -433,7 +419,8 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
               <div className="text-center py-5">
                 <IoCheckmarkCircle size={80} color="#28a745" className="mb-3" />
                 <h4 className="fw-bold">Pembayaran Berhasil!</h4>
-                <p>Sesi Anda akan segera dijadwalkan oleh admin.</p>
+                <p>{locale === "en" ? "Your session is now Waiting Schedule. Coordinate with admin through Booking History." : "Status sesi Anda kini Waiting Schedule. Koordinasikan jadwal dengan admin melalui Riwayat Booking."}</p>
+                <Link className="btn btn-outline-secondary me-2" href={`${prefix}/account?tab=history`}>{locale === "en" ? "Booking History" : "Riwayat Booking"}</Link>
                 <button className="btn btn-primary" onClick={onClose}>Selesai</button>
               </div>
             )}
