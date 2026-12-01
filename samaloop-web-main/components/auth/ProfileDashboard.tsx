@@ -9,23 +9,27 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import * as flags from "country-flag-icons/react/3x2";
+import Select, { components as selectComponents, type InputProps } from "react-select";
 import useSWR from "swr";
 import {
   FiArrowRight,
   FiCalendar,
   FiCheckCircle,
   FiClock,
-  FiEdit2,
+  FiChevronDown,
+  FiGlobe,
+  FiMail,
   FiMessageCircle,
-  FiStar,
   FiUser,
 } from "react-icons/fi";
 import {
   PROFILE_FIELD_LIMITS,
   missingProfileFields,
+  validProfilePhone,
   type PublicProfile,
 } from "@/lib/booking/profile";
-import { formatProfilePhoneInput, parseProfilePhoneInput, phoneCountries, phoneCountryCode, type ProfilePhoneInput } from "@/lib/booking/phone-input";
+import { formatProfilePhoneInput, parseProfilePhoneInput, phoneCountries, phoneCountryCode, stripLeadingPhoneZeros, type ProfilePhoneInput } from "@/lib/booking/phone-input";
 import { safeReturnPath } from "@/lib/auth/config";
 import styles from "./Profile.module.css";
 
@@ -42,7 +46,7 @@ type Session = {
   status: string;
   session_date: string | null;
   cancellation_reason: string | null;
-  reviews: { review_id: number; score: number; description: string }[];
+  reviews: { review_id: number; description: string }[];
 };
 type Booking = {
   id: string;
@@ -75,6 +79,11 @@ const safePaymentUrl = (value: string | null) => {
   }
 };
 
+function CountrySearchInput<Option>(props: InputProps<Option, false>) {
+  const { menuIsOpen, placeholder } = props.selectProps;
+  return <selectComponents.Input {...props} placeholder={menuIsOpen && typeof placeholder === "string" ? placeholder : undefined} />;
+}
+
 export default function ProfileDashboard({
   email,
   initialProfile,
@@ -99,21 +108,47 @@ export default function ProfileDashboard({
     ...initialProfile,
   });
   const [phone, setPhone] = useState(() => parseProfilePhoneInput(initialProfile?.nomor_telpon ?? null));
+  const detectPhoneCountry = useRef(false);
+  const [countryLabelsReady, setCountryLabelsReady] = useState(false);
+  useEffect(() => setCountryLabelsReady(true), []);
   const countryOptions = useMemo(() => {
     const language = en ? "en" : "id";
-    const names = new Intl.DisplayNames([language], { type: "region" });
-    const sorted = phoneCountries.filter(country => country !== "ID")
-      .map(country => ({ country, name: names.of(country) ?? country }))
-      .sort((a, b) => a.name.localeCompare(b.name, language));
-    return [{ country: "ID" as const, name: names.of("ID") ?? "Indonesia" }, ...sorted];
-  }, [en]);
+    const names = countryLabelsReady ? new Intl.DisplayNames([language], { type: "region" }) : null;
+    const option = (country: (typeof phoneCountries)[number]) => ({
+      country,
+      label: `${names?.of(country) ?? country} (${phoneCountryCode(country)})`,
+    });
+    const otherCountries = phoneCountries.filter(country => country !== "ID").map(option);
+    if (names) otherCountries.sort((a, b) => a.label.localeCompare(b.label, language));
+    return [option("ID"), ...otherCountries];
+  }, [en, countryLabelsReady]);
+  const internationalOption = { country: "" as const, label: text("Nomor internasional", "International number") };
+  const changePhoneNumber = (value: string) => {
+    if (value.trimStart().startsWith("+")) {
+      const international = parseProfilePhoneInput(value, phone.country);
+      detectPhoneCountry.current = Boolean(international.country);
+      setPhone(international.country || validProfilePhone(international.number)
+        ? international
+        : { ...phone, number: value });
+      return;
+    }
+    const number = phone.country ? stripLeadingPhoneZeros(value) : value;
+    if (detectPhoneCountry.current && phone.country && number) {
+      const detected = parseProfilePhoneInput(phoneCountryCode(phone.country) + number, phone.country);
+      setPhone({ country: detected.country || phone.country, number });
+      return;
+    }
+    setPhone({ ...phone, number });
+  };
   const [savedProfile, setSavedProfile] = useState(initialProfile);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState("ALL");
-  const [reviewing, setReviewing] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState<{ sessionId: string; confirmed: boolean } | null>(null);
+  const reviewSessionId = reviewing?.sessionId;
+  const reviewInputRef = useRef<HTMLTextAreaElement>(null);
   const [newEmail, setNewEmail] = useState("");
   const [emailBusy, setEmailBusy] = useState(false);
   const statusRef = useRef<HTMLParagraphElement>(null);
@@ -121,11 +156,6 @@ export default function ProfileDashboard({
     ? safeReturnPath(params.get("next"), `${prefix}/search`)
     : null;
   const missing = missingProfileFields(savedProfile);
-  const fieldNames: Record<string, string> = {
-    nama_lengkap: text("nama lengkap", "full name"),
-    nomor_telpon: text("nomor telepon", "phone number"),
-    alamat_domisili: text("domisili", "domicile"),
-  };
   const fetcher = async (url: string) => {
     const response = await fetch(url, { cache: "no-store" });
     if (response.status === 401) {
@@ -150,6 +180,9 @@ export default function ProfileDashboard({
   useEffect(() => {
     if (error || message) statusRef.current?.focus();
   }, [error, message]);
+  useEffect(() => {
+    if (reviewSessionId) reviewInputRef.current?.focus();
+  }, [reviewSessionId]);
   const request = async (url: string, method: string, body: object) => {
     const response = await fetch(url, {
       method,
@@ -219,16 +252,17 @@ export default function ProfileDashboard({
     sessionId: string,
   ) => {
     event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    if (saving || values.get("confirmed") !== "on") return;
     setSaving(true);
     setError("");
     setMessage("");
-    const values = new FormData(event.currentTarget);
     try {
       await request("/api/account/complete", "POST", {
         sessionId,
-        score: Number(values.get("score")),
         review: values.get("review"),
-        confirmed: values.get("confirmed") === "on",
+        confirmed: true,
+        anonymous: values.get("anonymous") === "on",
       });
       setReviewing(null);
       setMessage(
@@ -343,21 +377,6 @@ export default function ProfileDashboard({
         hidden={tab !== "profile"}
         className={styles.personal}
       >
-        <div className={styles.profileIntro}>
-          <div className={styles.avatar}>
-            <FiUser size={54} aria-hidden="true" />
-          </div>
-          <div>
-            <h2>
-              {savedProfile?.nama_lengkap ||
-                text("Profil Anda", "Your Profile")}
-            </h2>
-            <p>
-              <FiCheckCircle />
-              {text("Email terverifikasi", "Email verified")}
-            </p>
-          </div>
-        </div>
         {profileError && (
           <p className={styles.error} role="alert">
             {text(
@@ -366,248 +385,214 @@ export default function ProfileDashboard({
             )}
           </p>
         )}
-        {/* {missing.length > 0 ? (
-          <div className={styles.completion}>
-            <strong>
-              {text(
-                "Lengkapi profil untuk melakukan booking",
-                "Complete your profile to book a session",
-              )}
-            </strong>
-            <p>
-              {text("Tambahkan", "Add your")}{" "}
-              {missing.map((field) => fieldNames[field]).join(", ")}.{" "}
-              {text(
-                "Data ini akan otomatis mengisi formulir booking Anda.",
-                "These details will automatically fill your booking form.",
-              )}
-            </p>
-          </div>
-        ) : (
-          <div className={styles.ready}>
-            <FiCheckCircle />
-            {text(
-              "Profil lengkap. Anda siap melakukan booking.",
-              "Your profile is complete. You’re ready to book.",
+        <div className={styles.profileLayout}>
+          <section className={styles.form} aria-labelledby="profile-email-heading">
+            <header className={styles.accountHeading}>
+              <FiMail aria-hidden="true" />
+              <h2 id="profile-email-heading">{text("Email akun", "Account email")}</h2>
+            </header>
+            <p className={styles.accountEmail}>{email || text("Belum tersedia", "Unavailable")}</p>
+            {email && (
+              <p className={styles.emailVerified}>
+                <FiCheckCircle aria-hidden="true" />
+                {text("Terverifikasi", "Verified")}
+              </p>
             )}
-          </div>
-        )} */}
-        <form onSubmit={save} className={styles.form}>
-          <label htmlFor="profile-name">
-            {text("Nama Lengkap", "Full Name")} <span>*</span>
-            <div className={styles.inputRow}>
-              <input
-                id="profile-name"
-                required
-                minLength={2}
-                maxLength={PROFILE_FIELD_LIMITS.nama_lengkap}
-                autoComplete="name"
-                value={profile.nama_lengkap}
-                onChange={(event) =>
-                  setProfile({ ...profile, nama_lengkap: event.target.value })
-                }
-              />
-              <FiEdit2 aria-hidden="true" />
-            </div>
-          </label>
-          <div className={styles.field}>
-            <label htmlFor="profile-email">
-              {text("Alamat Email", "Email Address")}
-            </label>
-            <input
-              id="profile-email"
-              type="email"
-              value={email}
-              readOnly
-              className={styles.email}
-            />
-            <small>
-              {text(
-                "Email perubahan perlu diverifikasi melalui pengaturan di bawah.",
-                "Email changes must be verified using the setting below.",
-              )}
-            </small>
-          </div>
-          <div className={styles.field}>
-            <label htmlFor="profile-phone">
-              {text("Nomor Telepon / WhatsApp", "Phone / WhatsApp Number")}{" "}
-              <span>*</span>
-            </label>
-            <div className={styles.inputRow}>
-              <select
-                className={styles.phoneCountry}
-                aria-label={text("Kode negara", "Country calling code")}
-                value={phone.country}
-                onChange={event => {
-                  const country = event.target.value as ProfilePhoneInput["country"];
-                  setPhone(current => ({
-                    country,
-                    number: current.country ? current.number : "",
-                  }));
-                }}
-              >
-                {!phone.country && <option value="">{text("Nomor internasional", "International number")}</option>}
-                {countryOptions.map(({ country, name }) => (
-                  <option key={country} value={country}>{phoneCountryCode(country)} · {name}</option>
-                ))}
-              </select>
-              <input
-                id="profile-phone"
-                type="tel"
-                inputMode="tel"
-                autoComplete={phone.country ? "tel-national" : "tel"}
-                maxLength={PROFILE_FIELD_LIMITS.nomor_telpon}
-                placeholder={phone.country === "ID" ? "812 3456 7890" : undefined}
-                aria-describedby="profile-phone-help"
-                value={phone.number}
-                onChange={event => {
-                  const number = event.target.value;
-                  const international = number.trimStart().startsWith("+") ? parseProfilePhoneInput(number) : null;
-                  setPhone(current => international?.country && international.number ? international : { ...current, number });
-                }}
-              />
-              <FiEdit2 aria-hidden="true" />
-            </div>
-            <small id="profile-phone-help" className={styles.phoneHelp}>
-              {phone.country === "ID" ? text(
-                "Untuk Indonesia (+62), masukkan nomor mulai dari 8, misalnya 812 3456 7890.",
-                "For Indonesia (+62), enter your number starting with 8, for example 812 3456 7890.",
-              ) : phone.country ? text(
-                "Masukkan nomor telepon tanpa kode negara.",
-                "Enter your phone number without the country calling code.",
-              ) : text(
-                "Masukkan nomor telepon lengkap dengan kode negara.",
-                "Enter the full phone number with its country calling code.",
-              )}
-            </small>
-          </div>
-          <fieldset className={styles.gender}>
-            <legend>
-              {text("Jenis Kelamin", "Gender")}{" "}
-              {/* <small>{text("(opsional)", "(optional)")}</small> */}
-            </legend>
-            {[
-              ["Laki-laki", text("Laki-laki", "Male")],
-              ["Perempuan", text("Perempuan", "Female")],
-              ["", text("Tidak ingin menyebutkan", "Prefer not to say")],
-            ].map(([value, title]) => (
-              <label key={title}>
-                <input
-                  type="radio"
-                  name="gender"
-                  value={value}
-                  checked={(profile.jenis_kelamin || "") === value}
-                  onChange={() =>
-                    setProfile({ ...profile, jenis_kelamin: value })
-                  }
-                />
-                {title}
-              </label>
-            ))}
-          </fieldset>
-          {(
-            [
-              [
-                "alamat_domisili",
-                text("Alamat Domisili", "Domicile"),
-                text(
-                  "Kota atau wilayah tempat tinggal Anda",
-                  "Your city or area of residence",
-                ),
-              ],
-              [
-                "peran_saat_ini",
-                text("Peran Saat Ini", "Current Role"),
-                text(
-                  "Tambahkan jabatan atau peran Anda",
-                  "Add your current role",
-                ),
-              ],
-              [
-                "organisasi_perusahaan",
-                text("Organisasi / Perusahaan", "Organization / Company"),
-                text(
-                  "Tambahkan organisasi atau perusahaan Anda",
-                  "Add your organization or company",
-                ),
-              ],
-            ] as const
-          ).map(([key, title, placeholder]) => (
-            <label key={key} htmlFor={`profile-${key}`}>
-              {title}{" "}
-              {/* {key === "alamat_domisili" ? (
-                <span>*</span>
-              ) : (
-                <small>{text("(opsional)", "(optional)")}</small>
-              )} */}
-              <div className={styles.inputRow}>
-                <input
-                  id={`profile-${key}`}
-                  value={profile[key] || ""}
-                  placeholder={placeholder}
-                  maxLength={PROFILE_FIELD_LIMITS[key]}
-                  onChange={(event) =>
-                    setProfile({ ...profile, [key]: event.target.value })
-                  }
-                />
-                <FiEdit2 aria-hidden="true" />
-              </div>
-            </label>
-          ))}
-          <p className={styles.requiredNote}>
-            {text(
-              "*Harap lengkapi profil untuk melanjutkan ke proses booking",
-              "*Please complete your profile to proceed with the booking process.",
-            )}
-          </p>
-          <div className={styles.actions}>
-            <button
-             className={`${styles.primary} ${styles.saveButton}`}
-              disabled={saving || profileError}
-            >
-              {saving
-                ? text("Menyimpan…", "Saving…")
-                : text("Simpan Perubahan", "Save Changes")}
-            </button>
-            {next && missing.length === 0 && (
-              <Link className={styles.outline} href={next}>
-                {text("Lanjutkan Booking", "Continue Booking")} <FiArrowRight />
+            <details className={styles.changeEmail}>
+              <summary>
+                {text("Ubah alamat email", "Change email address")}
+                <FiChevronDown aria-hidden="true" />
+              </summary>
+              <form onSubmit={changeEmail} className={styles.emailForm}>
+                <div className={styles.field}>
+                  <label htmlFor="new-email">{text("Alamat email baru", "New email address")}</label>
+                  <input
+                    id="new-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    maxLength={254}
+                    value={newEmail}
+                    onChange={(event) => setNewEmail(event.target.value)}
+                  />
+                </div>
+                <button type="submit" className={styles.outline} disabled={emailBusy}>
+                  {emailBusy
+                    ? text("Mengirim…", "Sending…")
+                    : text("Kirim verifikasi", "Send verification")}
+                </button>
+              </form>
+            </details>
+            <div className={styles.helpLinks}>
+              <Link href={`${prefix}/forgot-password`}>
+                {text("Ubah kata sandi", "Change password")}
               </Link>
-            )}
-          </div>
-        </form>
-        <details className={styles.emailSettings}>
-          <summary>{text("Ubah alamat email", "Change email address")}</summary>
-          <form onSubmit={changeEmail}>
-            <label htmlFor="new-email">
-              {text("Alamat email baru", "New email address")}
-            </label>
-            <input
-              id="new-email"
-              type="email"
-              required
-              maxLength={254}
-              value={newEmail}
-              onChange={(event) => setNewEmail(event.target.value)}
-            />
-            <p>
-              {text(
-                "Konfirmasikan perubahan melalui tautan yang dikirim ke alamat email Anda.",
-                "Confirm the change using the verification links sent to your inboxes.",
-              )}
-            </p>
-            <button className={styles.outline} disabled={emailBusy}>
-              {text("Kirim Email Verifikasi", "Send Verification Email")}
-            </button>
+              <Link href={`${prefix}/account-policy`}>
+                {text("Privasi akun", "Account privacy")}
+              </Link>
+            </div>
+          </section>
+          <form onSubmit={save} className={styles.form} aria-labelledby="profile-form-heading">
+            <header className={styles.profileIntro}>
+              <span className={styles.avatar}><FiUser size={24} aria-hidden="true" /></span>
+              <div>
+                <h2 id="profile-form-heading">{text("Data profil", "Profile details")}</h2>
+              </div>
+            </header>
+            <div className={styles.profileFields}>
+              <div className={styles.field}>
+                <label htmlFor="profile-name">
+                  {text("Nama lengkap", "Full name")} <span aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="profile-name"
+                  required
+                  minLength={2}
+                  maxLength={PROFILE_FIELD_LIMITS.nama_lengkap}
+                  autoComplete="name"
+                  value={profile.nama_lengkap}
+                  onChange={(event) =>
+                    setProfile({ ...profile, nama_lengkap: event.target.value })
+                  }
+                />
+              </div>
+              <div className={styles.field}>
+                <label htmlFor="profile-phone">
+                  {text("Nomor Telepon / WhatsApp", "Phone / WhatsApp Number")}{" "}
+                  <span aria-hidden="true">*</span>
+                </label>
+                <div className={styles.phoneRow}>
+                  <Select
+                    className={styles.phoneCountry}
+                    instanceId="profile-phone-country"
+                    aria-label={text("Kode negara", "Country calling code")}
+                    placeholder={text("Cari negara atau kode", "Search country or code")}
+                    menuPlacement="bottom"
+                    openMenuOnFocus
+                    options={phone.country ? countryOptions : [internationalOption, ...countryOptions]}
+                    value={countryOptions.find(option => option.country === phone.country) ?? internationalOption}
+                    getOptionValue={option => option.country}
+                    formatOptionLabel={({ country, label }) => {
+                      const Flag = country ? flags[country] : FiGlobe;
+                      return (
+                        <span className={styles.phoneFlag} title={label}>
+                          <Flag aria-hidden="true" />
+                          {country && phoneCountryCode(country)}
+                        </span>
+                      );
+                    }}
+                    onChange={option => {
+                      if (!option) return;
+                      detectPhoneCountry.current = false;
+                      setPhone(current => ({
+                        country: option.country,
+                        number: current.country ? stripLeadingPhoneZeros(current.number) : "",
+                      }));
+                    }}
+                    components={{ IndicatorSeparator: null, Input: CountrySearchInput }}
+                    noOptionsMessage={() => text("Tidak ditemukan", "No matches")}
+                    styles={{
+                      control: (base, { isFocused }) => ({
+                        ...base,
+                        minHeight: 44,
+                        backgroundColor: "#fff",
+                        borderColor: isFocused ? "#a75218" : "#d2c9c1",
+                        borderRadius: 8,
+                        boxShadow: isFocused ? "0 0 0 1px #a75218" : "none",
+                        "&:hover": { borderColor: "#a75218" },
+                      }),
+                      valueContainer: base => ({ ...base, position: "static", overflow: "visible", padding: "0 0 0 9px" }),
+                      dropdownIndicator: base => ({ ...base, padding: 5 }),
+                      input: (base, { selectProps }) => selectProps.menuIsOpen ? {
+                        ...base,
+                        position: "absolute",
+                        top: "calc(100% + 15px)",
+                        left: 9,
+                        zIndex: 6,
+                        margin: 0,
+                        width: "calc(var(--phone-country-menu-width) - 20px)",
+                        display: "block",
+                        padding: "7px 9px",
+                        border: "1px solid #c8bfb7",
+                        borderRadius: 6,
+                        backgroundColor: "#fff",
+                        "&:after": { display: "none" },
+                      } : base,
+                      menu: base => ({ ...base, width: "var(--phone-country-menu-width)", paddingTop: 44, zIndex: 5 }),
+                      option: base => ({ ...base, padding: "8px 16px" }),
+                    }}
+                  />
+                  <input
+                    id="profile-phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete={phone.country ? "tel-national" : "tel"}
+                    maxLength={PROFILE_FIELD_LIMITS.nomor_telpon}
+                    placeholder={text("Mis. +62…", "E.g. +62…")}
+                    value={phone.number}
+                    onChange={event => changePhoneNumber(event.target.value)}
+                  />
+                </div>
+              </div>
+              {(
+                [
+                  ["alamat_domisili", text("Domisili", "Location"), text("Kota atau wilayah", "City or area")],
+                  ["peran_saat_ini", text("Peran saat ini", "Current role"), text("Jabatan atau peran", "Job title or role")],
+                  ["organisasi_perusahaan", text("Organisasi / perusahaan", "Organization / company"), ""],
+                ] as const
+              ).map(([key, title, placeholder]) => (
+                <div key={key} className={key === "alamat_domisili" ? `${styles.field} ${styles.fullField}` : styles.field}>
+                  <label htmlFor={`profile-${key}`}>
+                    {title}
+                    {key === "alamat_domisili" && <span aria-hidden="true"> *</span>}
+                  </label>
+                  <input
+                    id={`profile-${key}`}
+                    value={profile[key] || ""}
+                    placeholder={placeholder || undefined}
+                    maxLength={PROFILE_FIELD_LIMITS[key]}
+                    onChange={(event) =>
+                      setProfile({ ...profile, [key]: event.target.value })
+                    }
+                  />
+                </div>
+              ))}
+              <fieldset className={`${styles.gender} ${styles.fullField}`}>
+                <legend>{text("Jenis kelamin", "Gender")}</legend>
+                <div className={styles.genderOptions}>
+                  {[
+                    ["Laki-laki", text("Laki-laki", "Male")],
+                    ["Perempuan", text("Perempuan", "Female")],
+                    ["", text("Tidak ingin menyebutkan", "Prefer not to say")],
+                  ].map(([value, title]) => (
+                    <label key={title}>
+                      <input
+                        type="radio"
+                        name="gender"
+                        value={value}
+                        checked={(profile.jenis_kelamin || "") === value}
+                        onChange={() => setProfile({ ...profile, jenis_kelamin: value })}
+                      />
+                      {title}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+            <footer className={styles.profileFooter}>
+              <p>{text("* Wajib untuk melanjutkan booking.", "* Required to continue booking.")}</p>
+              <div className={styles.actions}>
+                <button type="submit" className={styles.primary} disabled={saving || profileError}>
+                  {saving ? text("Menyimpan…", "Saving…") : text("Simpan perubahan", "Save changes")}
+                </button>
+                {next && missing.length === 0 && (
+                  <Link className={styles.outline} href={next}>
+                    {text("Lanjutkan booking", "Continue booking")} <FiArrowRight aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
+            </footer>
           </form>
-        </details>
-        <div className={styles.helpLinks}>
-          <Link href={`${prefix}/forgot-password`}>
-            {text("Ubah kata sandi", "Change password")}
-          </Link>
-          <Link href={`${prefix}/account-policy`}>
-            {text("Privasi akun", "Account privacy")}
-          </Link>
         </div>
       </section>
       <section
@@ -629,9 +614,9 @@ export default function ProfileDashboard({
         >
           {[
             ["ALL", text("Semua", "All")],
-            ["WAITING_SCHEDULE", "Waiting Schedule"],
-            ["COMPLETED", "Completed"],
-            ["CANCELLED", "Cancelled"],
+            ["WAITING_SCHEDULE", text("Sesi Aktif", "Active Sessions")],
+            ["COMPLETED", text("Selesai", "Completed")],
+            ["CANCELLED", text("Dibatalkan", "Cancelled")],
           ].map(([value, title]) => (
             <button
               key={value}
@@ -677,11 +662,13 @@ export default function ProfileDashboard({
               session?.status || (paid ? "WAITING_SCHEDULE" : "UNPAID");
             const statusTitle =
               status === "WAITING_SCHEDULE"
-                ? "Waiting Schedule"
+                ? session?.session_date
+                  ? text("Terjadwal", "Scheduled")
+                  : text("Menunggu Jadwal", "Awaiting Schedule")
                 : status === "COMPLETED"
-                  ? "Completed"
+                  ? text("Selesai", "Completed")
                   : status === "CANCELLED"
-                    ? "Cancelled"
+                    ? text("Dibatalkan", "Cancelled")
                     : text("Menunggu Pembayaran", "Awaiting Payment");
             const coachName =
               booking.profiles?.name ||
@@ -693,65 +680,46 @@ export default function ProfileDashboard({
               session &&
               (!session.session_date ||
                 Date.parse(session.session_date) <= Date.now());
+            const isReviewOpen = canComplete && reviewing?.sessionId === session.id;
+            const reviewId = `review-${booking.id}`;
             return (
-              <article key={booking.id} className={styles.card}>
+              <article key={booking.id} className={`${styles.card} ${styles.bookingCard}`}>
                 <div className={styles.cardHeading}>
-                  <h3>
-                    {text("Sesi coaching dengan", "Coaching session with")}{" "}
-                    <span>{coachName}</span>
-                  </h3>
+                  <div>
+                    <h3>Coach {coachName}</h3>
+                  </div>
                   <span
                     className={`${styles.badge} ${status === "COMPLETED" ? styles.completed : status === "CANCELLED" ? styles.cancelled : styles.waiting}`}
                   >
                     {statusTitle}
                   </span>
                 </div>
-                <p className={styles.reference}>
-                  {text("Referensi", "Reference")}: {booking.id}
-                </p>
-                <div className={styles.bookingDate}>
-                  <FiCalendar />
+                <dl className={styles.bookingDetails}>
                   <div>
-                    <span>{text("Tanggal Booking", "Booking Date")}</span>
-                    <strong>{date(booking.created_at, true)} WIB</strong>
+                    <dt><FiCalendar aria-hidden="true" />{text("Tanggal booking", "Booking date")}</dt>
+                    <dd>{date(booking.created_at, true)} WIB</dd>
                   </div>
-                </div>
-                {session?.session_date && (
-                  <div className={styles.bookingDate}>
-                    <FiClock />
+                  {session?.session_date && (
                     <div>
-                      <span>{text("Jadwal Sesi", "Session Schedule")}</span>
-                      <strong>{date(session.session_date, true)} WIB</strong>
+                      <dt><FiClock aria-hidden="true" />{text("Jadwal sesi", "Session schedule")}</dt>
+                      <dd>{date(session.session_date, true)} WIB</dd>
                     </div>
-                  </div>
-                )}
-                {status === "WAITING_SCHEDULE" && (
-                  <p className={styles.cardNote}>
-                    {session?.session_date
-                      ? text(
-                          "Jadwal sudah dicatat. Hubungi admin untuk koordinasi atau perubahan.",
-                          "Your schedule is recorded. Contact admin for coordination or changes.",
-                        )
-                      : text(
-                          "Pembayaran berhasil. Silakan koordinasikan jadwal sesi dengan admin.",
-                          "Payment received. Please coordinate your session schedule with admin.",
-                        )}
-                  </p>
-                )}
-                {payment && (
-                  <p className={styles.payment}>
-                    {text("Pembayaran", "Payment")}:{" "}
-                    <strong>
-                      {paid ? text("Lunas", "Paid") : payment.status}
-                    </strong>{" "}
-                    ·{" "}
-                    {new Intl.NumberFormat(en ? "en-US" : "id-ID", {
-                      style: "currency",
-                      currency: "IDR",
-                      maximumFractionDigits: 0,
-                    }).format(Number(payment.amount))}
-                  </p>
-                )}
+                  )}
+                  {payment && (
+                    <div>
+                      <dt>{text("Pembayaran", "Payment")}</dt>
+                      <dd>
+                        {paid ? text("Lunas", "Paid") : payment.status === "PENDING" ? text("Menunggu pembayaran", "Awaiting payment") : payment.status}
+                        {" · "}
+                        {new Intl.NumberFormat(en ? "en-US" : "id-ID", {
+                          style: "currency",
+                          currency: "IDR",
+                          maximumFractionDigits: 0,
+                        }).format(Number(payment.amount))}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
                 {booking.payment_status === "PAYMENT_SETUP_FAILED" && !paid && (
                   <p className={styles.cardNote}>
                     {text(
@@ -771,108 +739,91 @@ export default function ProfileDashboard({
                 )}
                 {!!session?.reviews?.length && (
                   <blockquote className={styles.savedReview}>
-                    <FiStar /> {session.reviews[0].score}/5{" "}
                     <p>{session.reviews[0].description}</p>
                   </blockquote>
                 )}
-                <div className={styles.actions}>
-                  {canComplete && !reviewing && (
-                    <button
-                      className={styles.primary}
-                      onClick={() => setReviewing(session.id)}
-                    >
-                      {text("Selesai & Tulis Ulasan", "Done & Write Review")}
-                    </button>
-                  )}
-                  {booking.profiles?.slug && (
-                    <Link
-                      className={styles.outline}
-                      href={`${prefix}/coach/${encodeURIComponent(booking.profiles.slug)}?book=1`}
-                    >
-                      {text("Booking Lagi", "Book Again")}
-                    </Link>
-                  )}
-                  {!paid && payment?.status === "PENDING" && paymentUrl && (
-                    <a
-                      href={paymentUrl}
-                      className={styles.primary}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {text("Lanjutkan Pembayaran", "Continue Payment")}
-                    </a>
-                  )}
-                  <a
-                    href={contact}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={styles.admin}
-                  >
-                    <FiMessageCircle />
-                    {text("Hubungi Admin", "Contact Admin")}
-                  </a>
-                </div>
-                {reviewing === session?.id && canComplete && (
+                {!isReviewOpen && (
+                  <div className={styles.actions}>
+                    {canComplete && !reviewing && (
+                      <button
+                        className={styles.primary}
+                        onClick={() => setReviewing({ sessionId: session.id, confirmed: false })}
+                      >
+                        {text("Selesai & Tulis Ulasan", "Done & Write Review")}
+                      </button>
+                    )}
+                    {booking.profiles?.slug && (
+                      <Link
+                        className={styles.outline}
+                        href={`${prefix}/coach/${encodeURIComponent(booking.profiles.slug)}?book=1`}
+                      >
+                        {text("Booking Lagi", "Book Again")}
+                      </Link>
+                    )}
+                    {!paid && payment?.status === "PENDING" && paymentUrl && (
+                      <a
+                        href={paymentUrl}
+                        className={styles.primary}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {text("Lanjutkan Pembayaran", "Continue Payment")}
+                      </a>
+                    )}
+                  </div>
+                )}
+                {isReviewOpen && (
                   <form
                     className={styles.reviewForm}
                     onSubmit={(event) => complete(event, session.id)}
                   >
-                    <h4>
-                      {text(
-                        "Bagaimana pengalaman coaching Anda?",
-                        "How was your coaching experience?",
-                      )}
-                    </h4>
-                    <label>
-                      {text("Penilaian", "Rating")}
-                      <select name="score" required defaultValue="">
-                        <option value="" disabled>
-                          {text("Pilih nilai", "Choose a rating")}
-                        </option>
-                        {[5, 4, 3, 2, 1].map((value) => (
-                          <option key={value} value={value}>
-                            {value} / 5
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      {text("Ulasan", "Review")}
-                      <textarea
-                        name="review"
-                        required
-                        minLength={10}
-                        maxLength={2000}
-                        rows={4}
-                        placeholder={text(
-                          "Ceritakan pengalaman Anda (10–2.000 karakter). Hindari informasi pribadi.",
-                          "Share your experience (10–2,000 characters). Avoid personal information.",
-                        )}
-                      />
-                    </label>
-                    <label className={styles.confirm}>
-                      <input type="checkbox" name="confirmed" required />
-                      {text(
-                        "Saya mengonfirmasi sesi coaching ini telah selesai. Ulasan saya akan ditampilkan secara anonim pada profil coach.",
-                        "I confirm this session has finished. My review will appear anonymously on the coach’s profile.",
-                      )}
-                    </label>
-                    <div className={styles.actions}>
-                      <button className={styles.primary} disabled={saving}>
-                        {saving
-                          ? text("Menyimpan…", "Saving…")
-                          : text(
-                              "Kirim Ulasan & Selesaikan",
-                              "Submit Review & Complete",
-                            )}
-                      </button>
+                    <div className={styles.reviewFields}>
+                      <div className={styles.reviewInput}>
+                        <label htmlFor={reviewId}>{text("Tulis Ulasan", "Write a Review")}</label>
+                        <textarea
+                          id={reviewId}
+                          ref={reviewInputRef}
+                          name="review"
+                          required
+                          minLength={10}
+                          maxLength={2000}
+                          rows={4}
+                          placeholder={text(
+                            "Bagaimana pengalaman coaching Anda?",
+                            "How was your coaching experience?",
+                          )}
+                        />
+                        <div className={styles.reviewPrivacy}>
+                          <label className={styles.anonymousOption}>
+                            <input type="checkbox" name="anonymous" aria-describedby={`${reviewId}-privacy`} />
+                            {text("Tampilkan sebagai anonim (opsional)", "Post anonymously (optional)")}
+                          </label>
+                        </div>
+                      </div>
+                      <div className={styles.reviewOptions}>
+                        <label className={styles.confirm}>
+                          <input
+                            type="checkbox"
+                            name="confirmed"
+                            required
+                            checked={reviewing.confirmed}
+                            onChange={(event) => setReviewing({ sessionId: session.id, confirmed: event.target.checked })}
+                          />
+                          {text("Konfirmasi sesi telah selesai", "Confirm the session is complete")}
+                        </label>
+                      </div>
+                    </div>
+                    <div className={`${styles.actions} ${styles.reviewActions}`}>
                       <button
                         className={styles.outline}
                         type="button"
                         onClick={() => setReviewing(null)}
                         disabled={saving}
                       >
-                        {text("Kembali", "Back")}
+                        {text("Batal", "Cancel")}
+                      </button>
+                      <button type="submit" className={styles.primary} disabled={saving || !reviewing.confirmed}>
+                        {saving ? text("Menyimpan…", "Saving…") : text("Kirim Ulasan", "Submit Review")}
                       </button>
                     </div>
                   </form>

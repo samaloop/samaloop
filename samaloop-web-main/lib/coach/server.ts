@@ -74,7 +74,7 @@ export async function loadCoachHistory(profileId: string, tab: "sessions" | "rev
   const start = (page - 1) * historyPageSize;
   const end = start + historyPageSize - 1;
   if (tab === "reviews") {
-    const result = await createAdminClient().from("reviews").select("review_id,description,score,timestamp", { count: "exact" })
+    const result = await createAdminClient().from("reviews").select("review_id,description,reviewer_name,timestamp", { count: "exact" })
       .eq("profile_id", profileId).order("timestamp", { ascending: false, nullsFirst: false })
       .order("review_id", { ascending: false }).range(start, end);
     if (result.error) throw new Error("Coach reviews unavailable");

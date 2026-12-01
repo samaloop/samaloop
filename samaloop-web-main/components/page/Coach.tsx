@@ -19,7 +19,7 @@ import styles from "./Coach.module.css";
 type Localized = string | { id?: string; en?: string } | null;
 type Category = { name?: Localized };
 type Credential = { name?: string; abbreviation?: string; logo?: string };
-type Review = { review_id: number; description?: string; score?: number; timestamp?: string };
+type Review = { review_id: number; description?: string; reviewer_name: string | null; timestamp?: string };
 type CoachProfile = {
   id: string; name?: string; photo?: string; profession?: string;
   description?: Localized; method_info?: Localized; awards?: string; awards_en?: string;
@@ -134,7 +134,18 @@ export default function Coach({ slug }: { slug: string }) {
       {awards && <div className={styles.aboutSection}><h2>{label("Penghargaan", "Awards")}</h2><div className={styles.richText} dangerouslySetInnerHTML={{ __html: awards }} /></div>}
     </section>
     <section id="coach-panel-2" role="tabpanel" aria-labelledby="coach-tab-2" hidden={tab !== 2} tabIndex={0} className={styles.panel}>
-      {reviews.length ? <div className={styles.reviews}>{reviews.map(review => <article key={review.review_id} className={styles.review}><div className={styles.reviewer}><span className={styles.avatar}><FiUser size={20} aria-hidden="true" /></span><strong>{label("Anonim", "Anonymous")}</strong>{review.score != null && <span className={styles.score}>{label("Nilai", "Score")}: {review.score}</span>}</div>{review.description && <p>{review.description}</p>}{review.timestamp && !Number.isNaN(Date.parse(review.timestamp)) && <time dateTime={review.timestamp}>{new Intl.DateTimeFormat(en ? "en-GB" : "id-ID", { dateStyle: "medium" }).format(new Date(review.timestamp))}</time>}</article>)}</div> : <div className={styles.empty}><FiUsers size={32} aria-hidden="true" /><h2>{label("Belum ada ulasan", "No reviews yet")}</h2><p>{label("Ulasan untuk coach ini akan ditampilkan di sini.", "Reviews for this coach will appear here.")}</p></div>}
+      {reviews.length ? <div className={styles.reviews}>{reviews.map(review => (
+        <article key={review.review_id} className={styles.review}>
+          <div className={styles.reviewer}>
+            <span className={styles.avatar}><FiUser size={20} aria-hidden="true" /></span>
+            <strong>{review.reviewer_name ?? label("Anonim", "Anonymous")}</strong>
+          </div>
+          {review.description && <p>{review.description}</p>}
+          {review.timestamp && !Number.isNaN(Date.parse(review.timestamp)) && (
+            <time dateTime={review.timestamp}>{new Intl.DateTimeFormat(en ? "en-GB" : "id-ID", { dateStyle: "medium" }).format(new Date(review.timestamp))}</time>
+          )}
+        </article>
+      ))}</div> : <div className={styles.empty}><FiUsers size={32} aria-hidden="true" /><h2>{label("Belum ada ulasan", "No reviews yet")}</h2><p>{label("Ulasan untuk coach ini akan ditampilkan di sini.", "Reviews for this coach will appear here.")}</p></div>}
     </section>
     <CoachingModal isOpen={canBook && isModalOpen} onClose={() => setIsModalOpen(false)} coach={coach} locale={locale} />
   </main>;

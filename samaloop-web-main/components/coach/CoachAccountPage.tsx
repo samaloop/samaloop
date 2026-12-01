@@ -81,7 +81,7 @@ export default async function CoachAccountPage({ locale = "id", searchParams }: 
       <div className={profileStyles.historyIntro}><h2>{text("Ulasan yang diterima", "Reviews received")}</h2></div>
       {!history.reviews.length && <div className={profileStyles.empty}><FiStar size={32} aria-hidden="true" /><h3>{text("Belum ada ulasan", "No reviews yet")}</h3></div>}
       {history.reviews.map(review => <article className={profileStyles.card} key={review.review_id}>
-        <div className={profileStyles.cardHeading}><h3>{review.score == null ? text("Ulasan sesi", "Session review") : <span>{review.score}/5 ★</span>}</h3></div>
+        <div className={profileStyles.cardHeading}><h3>{review.reviewer_name ?? text("Anonim", "Anonymous")}</h3></div>
         <p className={profileStyles.reference}>{formatDate(review.timestamp && !/(Z|[+-]\d{2}:\d{2})$/i.test(review.timestamp) ? review.timestamp + "Z" : review.timestamp)}</p>
         {review.description && <p className={styles.reviewBody}>{review.description}</p>}
       </article>)}
