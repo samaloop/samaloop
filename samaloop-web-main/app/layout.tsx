@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "swiper/css";
 import "swiper/css/pagination";
 import "swiper/css/navigation";
-import "app/globals.css";
+import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { LocaleProvider } from "@/context/LocaleContext";
