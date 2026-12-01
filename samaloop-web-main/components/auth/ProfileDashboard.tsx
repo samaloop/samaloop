@@ -688,11 +688,11 @@ export default function ProfileDashboard({
                   <div>
                     <h3>Coach {coachName}</h3>
                   </div>
-                  <span
+                  {/* <span
                     className={`${styles.badge} ${status === "COMPLETED" ? styles.completed : status === "CANCELLED" ? styles.cancelled : styles.waiting}`}
                   >
                     {statusTitle}
-                  </span>
+                  </span> */}
                 </div>
                 <dl className={styles.bookingDetails}>
                   <div>
