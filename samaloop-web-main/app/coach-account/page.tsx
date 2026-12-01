@@ -1,0 +1,9 @@
+import type { Metadata } from "next";
+import CoachAccountPage, { type CoachSearchParams } from "@/components/coach/CoachAccountPage";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Samaloop | Coach Account", robots: { index: false, follow: false } };
+
+export default function Page({ searchParams }: { searchParams: CoachSearchParams }) {
+  return <CoachAccountPage searchParams={searchParams} />;
+}

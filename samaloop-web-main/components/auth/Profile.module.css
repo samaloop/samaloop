@@ -1,0 +1,127 @@
+.page { max-width: 1080px; padding-top: 44px; padding-bottom: 64px; color: #252525; min-height: 75vh; }
+.heading { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 28px; }
+.eyebrow { color: #a95a20; font-size: 10px; letter-spacing: .16em; font-weight: 700; }
+.heading h1 { font-size: 30px; font-weight: 750; letter-spacing: -.02em; margin: 10px 0; }
+.heading p { color: #777; font-size: 14px; margin: 0; }
+.findCoach { color: #ae5010; font-weight: 600; font-size: 13px; text-decoration: none; white-space: nowrap; display: flex; align-items: center; gap: 10px; }
+.tabs { display: flex; gap: 36px; border-bottom: 1px solid #bbb; margin-bottom: 32px; }
+.tabs button { padding: 14px 8px; background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; color: #444; font-weight: 700; font-size: 14px; }
+.tabs button[aria-selected=true] { color: #df611b; border-bottom-color: #ff7928; }
+.personal[hidden], .history[hidden] { display: none; }
+.profileIntro { display: flex; gap: 22px; align-items: center; margin-bottom: 28px; }
+.avatar { width: 102px; height: 102px; border-radius: 50%; background: #ff871f; color: white; display: grid; place-items: center; flex-shrink: 0; }
+.profileIntro h2 { font-size: 21px; font-weight: 700; margin-bottom: 10px; }
+.profileIntro p { font-size: 12px; color: #53735c; display: flex; gap: 7px; margin: 0; align-items: center; }
+.completion, .ready { max-width: 620px; padding: 16px 18px; border-radius: 12px; margin-bottom: 30px; font-size: 13px; line-height: 1.7; }
+.completion { background: #fff7e9; border: 1px solid #f3dbb5; color: #785722; }
+.completion p { margin: 5px 0 0; }
+.ready { background: #f2f8f3; color: #426d4c; display: flex; gap: 9px; align-items: center; }
+.form { max-width: 620px; display: grid; gap: 27px; }
+.form > label, .field > label { font-size: 14px; font-weight: 650; }
+.form label > span { color: #ad571c; }
+.inputRow { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #aaa; margin-top: 7px; }
+.inputRow input { border: 0; background: transparent; flex: 1; width: 100%; min-width: 0; font-size: 14px; padding: 12px 0; font-weight: 400; color: #333; border-radius: 0; }
+.inputRow > svg { flex-shrink: 0; color: #777; margin-right: 5px; }
+.inputRow:focus-within { border-bottom-color: #f5842a; }
+.phoneCountry {
+  flex: 0 1 180px;
+  min-width: 0;
+  max-width: 48%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 1px solid #ded5cb;
+  border-radius: 6px;
+  background: #faf8f5;
+  color: #333;
+  font-size: 13px;
+}
+.phoneHelp { display: block; margin-top: 8px; }
+.form small, .field small { font-size: 11px; font-weight: 400; color: #777; line-height: 1.7; }
+.form label > small { display: inline; }
+.form label > .inputRow + small { display: block; margin-top: 8px; }
+.email { display: block; width: 100%; border: 0; border-bottom: 1px solid #ccc; padding: 14px 0; font-size: 14px; background: transparent; color: #666; margin: 4px 0 6px; }
+.gender { border-bottom: 1px solid #aaa; padding-bottom: 16px; display: flex; flex-wrap: wrap; gap: 12px 24px; }
+.gender legend { font-size: 14px; font-weight: 650; margin-bottom: 12px; }
+.gender label { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.gender input { accent-color: #c45d17; }
+.requiredNote { font-size: 11px; color: #777; margin: -4px 0 0; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.primary, .outline { display: inline-flex; justify-content: center; align-items: center; gap: 8px; border-radius: 8px; padding: 11px 18px; font-size: 12px; font-weight: 700; text-decoration: none; cursor: pointer; line-height: 1.5; }
+.primary { background: #ffa126; border: 1px solid #ef941c; color: #302213; }
+.primary:hover { background: #f4941c; color: #302213; }
+.outline { background: white; border: 1px solid #e6bc95; color: #a94f0f; }
+.outline:hover { background: #fff8ef; color: #8b3e08; }
+.primary:disabled, .outline:disabled { opacity: .5; cursor: default; }
+.emailSettings { max-width: 620px; margin-top: 32px; border: 1px solid #e5e5e5; border-radius: 10px; padding: 16px; font-size: 13px; }
+.emailSettings summary { font-weight: 600; cursor: pointer; }
+.emailSettings form { margin-top: 16px; display: grid; gap: 12px; }
+.emailSettings input { padding: 12px; border-radius: 6px; border: 1px solid #aaa; }
+.emailSettings p { color: #777; font-size: 12px; margin: 0; }
+.helpLinks { display: flex; gap: 24px; margin-top: 28px; font-size: 12px; }
+.helpLinks a { color: #8e4c1b; }
+.success, .error { padding: 16px; border-radius: 9px; font-size: 13px; margin-bottom: 24px; line-height: 1.6; }
+.success { background: #f0f8f0; color: #35613d; }
+.error { background: #fff0ed; color: #a02e24; }
+.historyIntro h2 { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+.historyIntro p { color: #777; font-size: 12px; line-height: 1.7; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0; }
+.filters button { border: 1px solid #e0e0e0; border-radius: 30px; background: white; padding: 8px 14px; font-size: 11px; color: #666; }
+.filters button[aria-pressed=true] { background: #fff2df; border-color: #efb76a; color: #965319; }
+.card { border: 1px solid #e1e1e1; border-left: 5px solid #ffa126; border-radius: 18px; padding: 24px; margin-bottom: 18px; }
+.cardHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.cardHeading h3 { font-size: 15px; line-height: 1.6; font-weight: 700; margin: 0; }
+.cardHeading h3 span { color: #e36a20; }
+.badge { border-radius: 24px; padding: 6px 11px; font-size: 10px; font-weight: 650; white-space: nowrap; }
+.waiting { background: #fff1d8; color: #8a5b13; }
+.completed { background: #eaf5ec; color: #367043; }
+.cancelled { background: #f9eae7; color: #a44939; }
+.reference { margin: 7px 0 18px; font-size: 10px; color: #888; overflow-wrap: anywhere; }
+.bookingDate { display: flex; align-items: center; gap: 12px; margin-bottom: 13px; }
+.bookingDate > svg { color: #ec7d20; width: 20px; height: 20px; flex-shrink: 0; }
+.bookingDate span { display: block; font-size: 10px; color: #888; margin-bottom: 4px; }
+.bookingDate strong { font-size: 12px; font-weight: 550; }
+.cardNote, .payment { font-size: 12px; line-height: 1.7; color: #777; margin-bottom: 14px; }
+.cardNote { overflow-wrap: anywhere; }
+.payment strong { color: #555; }
+.admin { display: inline-flex; align-items: center; gap: 6px; color: #777; font-size: 11px; text-decoration: none; padding: 8px 0; }
+.savedReview { background: #faf8f4; padding: 14px; font-size: 12px; border-radius: 8px; color: #8e5d20; margin: 14px 0; }
+.savedReview p { color: #555; margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.reviewForm { margin-top: 24px; padding-top: 22px; border-top: 1px solid #eee; display: grid; gap: 14px; }
+.reviewForm h4 { font-size: 15px; font-weight: 650; }
+.reviewForm > label { display: grid; gap: 8px; font-size: 12px; }
+.reviewForm textarea, .reviewForm select { padding: 12px; border: 1px solid #bbb; border-radius: 8px; width: 100%; }
+.reviewForm > .confirm { display: flex; align-items: flex-start; gap: 10px; color: #666; line-height: 1.7; }
+.confirm input { margin-top: 4px; accent-color: #ba601a; flex-shrink: 0; }
+.empty { text-align: center; padding: 48px 20px; background: #fcfaf7; border-radius: 16px; margin-bottom: 20px; color: #b58049; }
+.empty h3 { font-size: 18px; color: #444; margin: 20px 0 12px; }
+.empty p { font-size: 13px; color: #777; line-height: 1.7; max-width: 520px; margin: 0 auto 20px; }
+.historyFootnote { font-size: 11px; color: #888; line-height: 1.8; margin-top: 28px; }
+.pagination { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 12px; }
+.page input:focus-visible, .page textarea:focus-visible, .page select:focus-visible, .page button:focus-visible, .page a:focus-visible, .page summary:focus-visible { outline: 2px solid #df8b31; outline-offset: 4px; }
+@media (max-width: 600px) {
+ .page { padding: 28px 22px 44px; }
+ .heading { align-items: flex-start; gap: 14px; }
+ .heading h1 { font-size: 25px; }
+ .heading p { font-size: 12px; line-height: 1.7; }
+ .findCoach { font-size: 11px; margin-top: 8px; }
+ .tabs { gap: 18px; margin-bottom: 26px; }
+ .tabs button { font-size: 12px; padding: 13px 4px; }
+ .avatar { width: 78px; height: 78px; }
+ .profileIntro h2 { font-size: 18px; }
+ .profileIntro { gap: 16px; }
+ .form { gap: 24px; }
+ .card { padding: 18px; border-radius: 14px; }
+ .cardHeading { flex-direction: column; gap: 8px; }
+ .cardHeading h3 { font-size: 14px; }
+ .reference { margin-top: 12px; }
+ .filters button { padding: 7px 10px; font-size: 10px; }
+ .primary, .outline { padding: 10px 13px; font-size: 11px; }
+ .saveButton, .saveButton:hover { color: #fff;}
+ .accountButton {
+  --bs-btn-color: #a94f0f;
+  --bs-btn-border-color: #a94f0f;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: #a94f0f;
+  --bs-btn-hover-border-color: #a94f0f;
+}
+}

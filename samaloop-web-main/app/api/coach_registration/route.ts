@@ -1,90 +1,48 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
-import { cookies } from 'next/headers';
-import { Xendit } from 'xendit-node';
+import { NextRequest } from "next/server";
+import { createAuthClient } from "@/lib/auth/server";
+import { createAdminClient } from "@/lib/auth/admin";
+import { privateJson, validMutation } from "@/lib/auth/request";
+import { findCoachProfileId } from "@/lib/coach/server";
+import { Xendit } from "xendit-node";
 
-const xendit = new Xendit({ secretKey: process.env.XENDIT_SECRET_KEY! });
-const { Invoice } = xendit;
-
-export async function POST(req: NextRequest) {
+export async function POST(request: NextRequest) {
+  if (!validMutation(request)) return privateJson({ error: "INVALID_ORIGIN" }, 403);
+  const supabase = createAuthClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user?.email_confirmed_at) return privateJson({ error: "AUTH_REQUIRED" }, 401);
   try {
-    const body = await req.json();
-    const { 
-      name, email, phone, domicile, position, organization, coach_id,
-      coaching_goal, focus_areas, expected_result, language_preference,
-      gender_preference, industry_preference, session_format, session_frequency,
-      readiness_to_start, ethics_agreement, consistency_agreement 
-    } = body;
-
-    const cookieStore = cookies();
-    const supabase = createRouteHandlerClient({ cookies: () => cookieStore });
-
-    
-
-    // 1. Insert ke tabel coaching_registrations
-    const { data: registration, error: regError } = await supabase
-      .from('coaching_registrations')
-      .insert({
-        name, email, phone_number: phone, domicile, position, organization, coach_id,
-        coaching_goal, focus_areas, expected_result, language_preference,
-        gender_preference, industry_preference, session_format, session_frequency,
-        readiness_to_start, ethics_agreement, consistency_agreement,
-        payment_status: 'PENDING' // Beri status awal PENDING
-      })
-      .select()
-      .single();
-
-    if (regError) throw regError;
-    // const successUrl = req.headers.get('referer') || `${process.env.NEXT_PUBLIC_BASE_URL}/`;
-    
-    // 2. Buat Invoice Xendit
-    const invoice = await Invoice.createInvoice({
-      data: {
-        externalId: registration.id, // Gunakan ID registrasi sebagai referensi
-        amount: 150000, // Misal Rp 150.000
-        payerEmail: email,
-        description: `Sesi Konsultasi Coaching SamaLoop - ${name}`,
-        customer: {
-          givenNames: name,
-          mobileNumber: phone,
-        },
-        // successRedirectUrl: successUrl,
-      }
-    });
-
-    // 3. Masukkan data ke tabel payments
-    const { error: payError } = await supabase
-      .from('payments')
-      .insert({
-        registration_id: registration.id,
-        xendit_id: invoice.id,
-        external_id: invoice.externalId,
-        amount: 150000,
-        payment_link: invoice.invoiceUrl,
-        status: 'PENDING'
+    if (await findCoachProfileId(supabase)) return privateJson({ error: "COACH_CANNOT_BOOK" }, 403);
+    const body = await request.json();
+    if (typeof body.coach_id !== "string" || !/^[0-9a-f-]{36}$/i.test(body.coach_id)) return privateJson({ error: "INVALID_BOOKING" }, 400);
+    const { data: coach, error: coachError } = await supabase.from("profiles").select("id,consultation_fee").eq("id", body.coach_id).eq("status", "active").maybeSingle();
+    if (coachError || !coach) return privateJson({ error: "COACH_UNAVAILABLE" }, 400);
+    const fee = Number(coach.consultation_fee ?? 150000);
+    if (!Number.isFinite(fee) || fee <= 0) return privateJson({ error: "COACH_UNAVAILABLE" }, 400);
+    // The RPC ignores submitted personal details and resolves the profile snapshot itself.
+    const { data: registrationId, error } = await supabase.rpc("create_public_booking", { p_coach: coach.id, p_details: body });
+    if (error?.message === "COACH_CANNOT_BOOK") return privateJson({ error: error.message }, 403);
+    if (error) return privateJson({ error: error.message === "PROFILE_INCOMPLETE" ? "PROFILE_INCOMPLETE" : "INVALID_BOOKING" }, error.message === "PROFILE_INCOMPLETE" ? 409 : 400);
+    const admin = createAdminClient();
+    const { data: registration, error: lookupError } = await admin.from("coaching_registrations").select("id,user_id,name,email,phone_number").eq("id", registrationId).single();
+    if (lookupError) throw new Error("Registration lookup failed");
+    try {
+      const xendit = new Xendit({ secretKey: process.env.XENDIT_SECRET_KEY! });
+      const invoice = await xendit.Invoice.createInvoice({ data: {
+        externalId: registration.id, amount: fee, payerEmail: registration.email,
+        description: `Sesi Konsultasi Coaching Samaloop — ${registration.name}`,
+        customer: { givenNames: registration.name, mobileNumber: registration.phone_number },
+      } });
+      const { error: paymentError } = await admin.from("payments").insert({
+        registration_id: registration.id, user_id: registration.user_id,
+        xendit_id: invoice.id, external_id: invoice.externalId, amount: fee,
+        payment_link: invoice.invoiceUrl, payment_method: "XENDIT", status: "PENDING",
       });
-
-    if (payError) throw payError;
-
-    // 4. Response dengan URL Pembayaran
-    const response = NextResponse.json({
-      success: true,
-      id: registration.id,
-      paymentUrl: invoice.invoiceUrl // Frontend akan mengarahkan user ke sini
-    });
-
-    // Set cookie untuk tracking
-    response.cookies.set('user_coaching_contact', email, {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 60 * 60 * 24 * 30,
-      path: '/',
-    });
-
-    return response;
-
-  } catch (err: any) {
-    console.error("Internal Error:", err);
-    return NextResponse.json({ message: err.message || 'Internal Server Error' }, { status: 500 });
-  }
+      if (paymentError) throw new Error("Payment record failed");
+      return privateJson({ success: true, id: registration.id, paymentUrl: invoice.invoiceUrl });
+    } catch {
+      // Preserve the submitted booking for support/history without pretending payment succeeded.
+      await admin.from("coaching_registrations").update({ payment_status: "PAYMENT_SETUP_FAILED" }).eq("id", registration.id);
+      return privateJson({ error: "PAYMENT_SETUP_FAILED", id: registration.id }, 502);
+    }
+  } catch { return privateJson({ error: "BOOKING_FAILED" }, 500); }
 }

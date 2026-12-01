@@ -7,6 +7,9 @@ import { useLocale } from "@/context/LocaleContext";
 import { t } from "@/helper/helper";
 import LocalizedLink from "@/components/LocalizedLink";
 import { GB as Uk, ID as Id } from "country-flag-icons/react/3x2";
+import useSWR from "swr";
+import axios from "axios";
+import AccountNavigation from "@/components/auth/AccountNavigation";
 
 const Header = () => {
   const { locale } = useLocale();
@@ -16,6 +19,22 @@ const Header = () => {
   const toggleRef: any = useRef<HTMLInputElement>();
   const navbarCollapseRef: any = useRef<HTMLInputElement>();
   const [activeSection, setActiveSection] = useState("");
+
+  // Halaman unlisted /search/company/[slug] (list maupun detail coach di
+  // bawahnya, /search/company/[slug]/[coachSlug]): header tidak boleh punya
+  // navigasi keluar, dan logo mengikuti company yang bersangkutan.
+  // (/coach/[slug] untuk coach company sudah di-redirect ke sini sebelum
+  // sempat dirender, jadi Header tidak perlu tahu soal /coach/[slug].)
+  const companySlugMatch = pathname.match(/^\/search\/company\/([^/]+)/);
+  const companySlug = companySlugMatch?.[1];
+
+  const fetcher = async (url: any) => await axios.get(url).then((res) => res.data);
+  const companyData = useSWR(
+    companySlug ? `/api/coachs/list?company=${companySlug}` : null,
+    fetcher
+  );
+  const companyLogo = companyData.data?.data?.[0]?.company?.logo;
+  const isCompanyContext = !!companySlug;
 
   const handleScroll = () => {
     const sections = document.querySelectorAll("section");
@@ -91,19 +110,57 @@ const Header = () => {
     }
   };
 
+  const languageSwitcherUI = (
+    <div className="language">
+      <Id
+        title="Bahasa Indonesia"
+        className={
+          locale === "id" ? "language-item active" : "language-item"
+        }
+        onClick={() => languageSwitcher("id")}
+        style={{ width: "39px", height: "26px" }}
+      />
+      <span className="language-sep mx-2" />
+      <Uk
+        title="English"
+        className={
+          locale === "en" ? "language-item active" : "language-item"
+        }
+        onClick={() => languageSwitcher("en")}
+        style={{ width: "39px", height: "26px" }}
+      />
+    </div>
+  );
+
   return (
     <nav className="navbar navbar-expand-lg bg-white sticky-top">
       <div className="container">
-        <LocalizedLink href={"/"} className="navbar-brand">
-          <Image
-            priority
-            src="/images/logo.png"
-            alt="Logo"
-            width={160}
-            height={50}
-          />
-        </LocalizedLink>
-        {pathname !== "/en/coach-form" && pathname !== "/coach-form" ? (
+        {isCompanyContext ? (
+          <span className="navbar-brand company-logo-wrap">
+            <Image
+              className="company-logo-img"
+              priority
+              src={companyLogo ?? "/images/logo.png"}
+              alt="Logo"
+              width={160}
+              height={50}
+              style={{ objectFit: "contain", objectPosition: "left center" }}
+            />
+          </span>
+        ) : (
+          <LocalizedLink href={"/"} className="navbar-brand">
+            <Image
+              priority
+              src="/images/logo.png"
+              alt="Logo"
+              width={160}
+              height={50}
+            />
+          </LocalizedLink>
+        )}
+        {pathname !== "/en/coach-form" &&
+        pathname !== "/coach-form" &&
+        !isCompanyContext ? (
           <>
             <button
               ref={toggleRef}
@@ -183,25 +240,8 @@ const Header = () => {
                   <FiSearch />
                 </button>
               </form>
-              <div className="language">
-                <Id
-                  title="Bahasa Indonesia"
-                  className={
-                    locale === "id" ? "language-item active" : "language-item"
-                  }
-                  onClick={() => languageSwitcher("id")}
-                  style={{ width: "39px", height: "26px" }}
-                />
-                <span className="language-sep mx-2" />
-                <Uk
-                  title="English"
-                  className={
-                    locale === "en" ? "language-item active" : "language-item"
-                  }
-                  onClick={() => languageSwitcher("en")}
-                  style={{ width: "39px", height: "26px" }}
-                />
-              </div>
+              {languageSwitcherUI}
+              <AccountNavigation />
             </div>
           </>
         ) : (

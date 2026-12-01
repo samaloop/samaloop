@@ -147,8 +147,12 @@ const NavbarVertical = (props) => {
 						'/user/year',
 						'/user/clients',
 						'/user/client-type',
-						'/user/price',	
-						'/user/leads'
+						'/user/price',
+						'/user/leads',
+						'/user/payments',
+						'/user/companies',
+						'/user/company-coaches',
+						'/user/departments'
 					],
 					children: [
 						{
@@ -237,6 +241,38 @@ const NavbarVertical = (props) => {
 							link: '/user/leads',
 							activePath: [
 								'/user/leads'
+							]
+						},
+						{
+							id: uuid(),
+							name: 'Payments',
+							link: '/user/payments',
+							activePath: [
+								'/user/payments'
+							]
+						},
+						{
+							id: uuid(),
+							name: 'Companies',
+							link: '/user/companies',
+							activePath: [
+								'/user/companies'
+							]
+						},
+						{
+							id: uuid(),
+							name: 'Company Coaches',
+							link: '/user/company-coaches',
+							activePath: [
+								'/user/company-coaches'
+							]
+						},
+						{
+							id: uuid(),
+							name: 'Departments',
+							link: '/user/departments',
+							activePath: [
+								'/user/departments'
 							]
 						},
 					]

@@ -7,7 +7,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { LocaleProvider } from "@/context/LocaleContext";
 import { Suspense } from "react";
-import Script from 'next/script';
+import Analytics from "@/components/Analytics";
 
 export const metadata: Metadata = {
   title: "Samaloop",
@@ -30,21 +30,9 @@ export default function RootLayout({
           integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
           crossOrigin="anonymous"
         />
-        <Script
-          src="https://www.googletagmanager.com/gtag/js?id=G-DBD4PTH1XZ"
-          strategy="afterInteractive"
-        />
-        <Script id="google-analytics" strategy="afterInteractive">
-          {`
-            window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-
-            gtag('config', 'G-DBD4PTH1XZ');
-          `}
-        </Script>
       </head>
       <body className="bg-white">
+        <Analytics />
         <LocaleProvider>
           <Suspense>
             <Header />

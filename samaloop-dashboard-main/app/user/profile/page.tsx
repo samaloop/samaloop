@@ -205,7 +205,21 @@ export default function PlacementList() {
                           height={80}
                         />
                       </td>
-                      <td>{value.name}</td>
+                      <td>
+                        {value.name}
+                        {value.company && (
+                          <span
+                            className="badge bg-info ms-2"
+                            title={
+                              "Hanya bisa ditemukan lewat /search/company/" +
+                              value.company.slug +
+                              " — tidak muncul di pencarian publik"
+                            }
+                          >
+                            {value.company.name}
+                          </span>
+                        )}
+                      </td>
                       <td>
                         {value.status === "active" ? (
                           <>

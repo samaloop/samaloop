@@ -543,6 +543,37 @@ select:focus,
   color: #000000;
 }
 
+.company-coach-header {
+  font-family: "Montserrat";
+  text-align: center;
+  padding: 24px 0 8px;
+}
+
+.company-coach-header .title {
+  font-size: 32px;
+  font-weight: 800;
+  color: #0055a5;
+  margin-bottom: 10px;
+}
+
+.company-coach-header .title span {
+  color: #f36d24;
+}
+
+.company-coach-header .accent-bar {
+  width: 64px;
+  height: 4px;
+  border-radius: 2px;
+  margin: 0 auto 14px;
+  background: linear-gradient(90deg, #feb933 0%, #f36d24 100%);
+}
+
+.company-coach-header .subtitle {
+  font-size: 15px;
+  font-weight: 500;
+  color: #6c757d;
+}
+
 .page-search .search-result {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
@@ -672,6 +703,61 @@ select:focus,
   margin-right: 0 !important;
 }
 
+.company-cta-button {
+  display: inline-block;
+  background-color: #0055a5;
+  color: #ffffff !important;
+  font-weight: 700;
+  border: none;
+  border-radius: 8px;
+  padding: 10px 24px;
+  transition: background-color 0.2s ease;
+}
+
+.company-cta-button:hover {
+  background-color: #00427f;
+  color: #ffffff !important;
+}
+
+.page-coach .coach-type-tagline {
+  font-family: "Montserrat";
+  font-size: 15px;
+  font-weight: 600;
+  color: #f36d24;
+  margin-top: 4px;
+  margin-bottom: 12px;
+}
+
+.page-coach .profession-highlight {
+  display: inline-block;
+  background: #fff0e3;
+  color: #f36d24;
+  font-weight: 700;
+  font-size: 16px;
+  padding: 8px 20px;
+  border-radius: 20px;
+}
+
+.page-coach .share-button {
+  display: inline-flex;
+  align-items: center;
+  background: linear-gradient(90deg, #feb933 0%, #f36d24 100%);
+  color: #ffffff !important;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 8px 20px;
+  border-radius: 24px;
+  border: none;
+  box-shadow: 0 2px 6px rgba(243, 109, 36, 0.35);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.page-coach .share-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(243, 109, 36, 0.45);
+  color: #ffffff !important;
+}
+
 .language {
   margin-left: 20px;
   position: relative;
@@ -705,6 +791,19 @@ select:focus,
 .toast-container {
   top: 80px !important;
   opacity: 0.9;
+}
+
+.company-logo-wrap {
+  display: inline-flex;
+  align-items: center;
+  height: 50px;
+  max-width: 200px;
+}
+
+.company-logo-img {
+  width: auto !important;
+  height: 100% !important;
+  max-width: 200px;
 }
 
 .toast .toast-body {
@@ -1028,6 +1127,19 @@ select:focus,
   .swiper-button-prev-custom,
   .swiper-button-next-custom {
     display: none !important;
+  }
+
+  .company-logo-wrap {
+    height: 36px;
+    max-width: 130px;
+  }
+
+  .company-logo-img {
+    max-width: 130px;
+  }
+
+  .company-coach-header .title {
+    font-size: 24px;
   }
 
   .page-coach .name,

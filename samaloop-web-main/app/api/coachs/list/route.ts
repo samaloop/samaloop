@@ -58,6 +58,15 @@ export async function GET(req: NextRequest) {
     }
 
     // ===============================
+    //  Company Affiliation Handling
+    // ===============================
+    const companySlug = req.nextUrl.searchParams.get('company');
+    let company = ',company(id,slug,name,logo,button_text,button_link)';
+    if (companySlug) {
+        company = ',company!inner(id,slug,name,logo,button_text,button_link)';
+    }
+
+    // ===============================
     //  Base Query
     // ===============================
     let query = supabase
@@ -68,7 +77,9 @@ export async function GET(req: NextRequest) {
       slug,
       name,
       photo,
-      credential(id, abbreviation, logo),
+      profession,
+      department(id, name),
+      credential(id, name, abbreviation, logo),
       profile_other_credentials(
         credential(id, name, abbreviation, logo)
       )
@@ -79,10 +90,19 @@ export async function GET(req: NextRequest) {
       ${price}
       ${specialities}
       ${year}
+      ${company}
     `,
             { count: 'exact' }
         )
         .eq('status', 'active');
+
+    if (companySlug) {
+        // Halaman company: hanya tampilkan coach dari company tersebut.
+        query = query.eq('company.slug', companySlug);
+    } else {
+        // Search/homepage publik: sembunyikan semua coach yang terafiliasi company.
+        query = query.is('company', null);
+    }
 
     // ===============================
     //  Filter Credential (utama + others)
@@ -232,28 +252,19 @@ export async function GET(req: NextRequest) {
     //  Eksekusi query utama (FIXED: Search + Random)
     // ===============================
     
-    // Cek apakah ada parameter pencarian atau filter aktif
-    const keyword = req.nextUrl.searchParams.get('keyword');
-    const isFiltering = keyword || req.nextUrl.searchParams.get('specialities') || req.nextUrl.searchParams.get('client');
+    // Cek apakah parameter random diaktifkan (misal dari Homepage)
+    const isRandom = req.nextUrl.searchParams.get('random') === 'true';
 
     let finalData, finalCount, finalError;
     let usedPage = parseInt(page);
 
-    if (isFiltering) {
-        // 1. KALO LAGI SEARCH/FILTER: Jangan diacak biar hasilnya akurat
-        const { data, count, error } = await query
-            .order('name', { ascending: true })
-            .range(range[0], range[1]);
-        
-        finalData = data;
-        finalCount = count;
-        finalError = error;
-    } else {
-        // 2. KALO DI BERANDA (Gak Search): Pakai logika random page
+    if (isRandom) {
+        // 1. KALO REQUEST RANDOM (Homepage): Pakai logika random page
         const { count: totalCount } = await supabase
             .from('profiles')
             .select('id', { count: 'exact', head: true })
-            .eq('status', 'active');
+            .eq('status', 'active')
+            .is('company', null);
 
         const totalCoaches = totalCount ?? 0;
         const totalPages = Math.ceil(totalCoaches / limit);
@@ -268,6 +279,15 @@ export async function GET(req: NextRequest) {
         ];
 
         const { data, count, error } = await query.range(randomRange[0], randomRange[1]);
+        
+        finalData = data;
+        finalCount = count;
+        finalError = error;
+    } else {
+        // 2. KALO HALAMAN SEARCH: Jangan diacak (urut berdasarkan nama)
+        const { data, count, error } = await query
+            .order('name', { ascending: true })
+            .range(range[0], range[1]);
         
         finalData = data;
         finalCount = count;
