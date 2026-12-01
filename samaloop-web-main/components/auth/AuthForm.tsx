@@ -36,6 +36,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
   const createsPassword = registration || resetting || coachRegistration;
   const [codeRequested, setCodeRequested] = useState(false);
   const passwordField = (login || createsPassword) && (!coachRegistration || codeRequested);
+  const passwordHint = text(`Minimal ${PASSWORD_MIN_LENGTH} karakter.`, `At least ${PASSWORD_MIN_LENGTH} characters.`);
   const headings: Record<AuthMode, string> = {
     login: text("Selamat Datang Kembali", "Welcome Back"),
     "coach-login": text("Masuk sebagai Coach", "Login as a Coach"),
@@ -50,7 +51,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
     "register-coach": text("Gunakan email yang tercatat di profil coach Samaloop Anda.", "Use the email address listed on your Samaloop coach profile."),
     register: text("Buat akun Samaloop untuk terhubung dengan coach dan mengembangkan potensi Anda.", "Join Samaloop to connect with professional coaches and take your next step forward."),
     "forgot-password": text("Masukkan email akun Anda. Kami akan mengirimkan tautan untuk mengatur ulang kata sandi.", "Enter your account email and we’ll send you a password reset link."),
-    "reset-password": text("Gunakan kata sandi yang panjang dan unik untuk melindungi akun Anda.", "Protect your account with a long, unique password."),
+    "reset-password": text("Masukkan dan konfirmasi kata sandi baru Anda.", "Enter and confirm your new password."),
   };
   const errorMessage = (code: string) => {
     switch (code) {
@@ -58,7 +59,8 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
       case "invalid_email": return text("Masukkan alamat email yang valid.", "Enter a valid email address.");
       case "coach_otp_setup_required": return text("Kode verifikasi belum tersedia. Hubungi admin Samaloop.", "Verification codes are currently unavailable. Contact Samaloop support.");
       case "invalid_coach_code": return text("Kode salah, kedaluwarsa, atau sudah terpakai. Periksa kodenya atau minta kode baru.", "The code is incorrect, expired, or already used. Check it or request a new one.");
-      case "invalid_coach_password": return text("Untuk akun baru, gunakan minimal 15 karakter dan maksimal 72 byte.", "For a new account, use at least 15 characters and no more than 72 bytes.");
+      case "invalid_coach_password": return text(`Untuk akun baru, gunakan minimal ${PASSWORD_MIN_LENGTH} karakter dan maksimal 72 byte.`, `For a new account, use at least ${PASSWORD_MIN_LENGTH} characters and no more than 72 bytes.`);
+      case "invalid_password": return text(`Gunakan minimal ${PASSWORD_MIN_LENGTH} karakter dan pastikan konfirmasinya sama.`, `Use at least ${PASSWORD_MIN_LENGTH} characters and make sure the passwords match.`);
       case "coach_registration_unavailable": return text("Akun coach belum bisa diaktifkan. Silakan coba lagi atau hubungi admin Samaloop.", "Could not activate your coach account. Try again or contact Samaloop support.");
       case "coach_existing_login": return text("Kata sandi akun Samaloop yang terdaftar untuk email ini tidak cocok atau belum diatur. Gunakan kata sandi akun tersebut atau pilih Lupa kata sandi.", "The Samaloop account for this email has a different password or no password yet. Enter its existing password or select Forgot password.");
       case "coach_existing_unconfirmed": return text("Konfirmasikan email akun Samaloop Anda sebelum mengaktifkan akun coach.", "Confirm your Samaloop account email before activating your coach account.");
@@ -156,7 +158,18 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
               </div>
             </>}
             {passwordField && <label htmlFor="password">{text("Kata sandi", "Password")}<div className={styles.password}><input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete={login ? "current-password" : "new-password"} required minLength={login || coachRegistration ? undefined : PASSWORD_MIN_LENGTH} maxLength={128} aria-describedby={login ? undefined : "password-hint"} /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? text("Sembunyikan kata sandi", "Hide password") : text("Tampilkan kata sandi", "Show password")} aria-pressed={showPassword}>{showPassword ? <FiEyeOff /> : <FiEye />}</button></div></label>}
-            {createsPassword && passwordField && <><p id="password-hint" className={styles.hint}>{coachRegistration ? text("Untuk akun baru, gunakan minimal 15 karakter dan maksimal 72 byte. Jika email sudah punya akun Samaloop, gunakan kata sandi akun tersebut.", "For a new account, use at least 15 characters and up to 72 bytes. If your email already has a Samaloop account, use its existing password.") : text("Gunakan 15–128 karakter. Frasa sandi yang panjang lebih mudah diingat. Jangan gunakan kata sandi dari akun lain.", "Use 15–128 characters. A long passphrase is easier to remember. Avoid reusing a password from another account.")}</p><label htmlFor="confirmPassword">{text("Konfirmasi kata sandi", "Confirm password")}<input id="confirmPassword" name="confirmPassword" type={showPassword ? "text" : "password"} autoComplete="new-password" required minLength={coachRegistration ? undefined : PASSWORD_MIN_LENGTH} maxLength={128} /></label></>}
+            {createsPassword && passwordField && <>
+              <p id="password-hint" className={styles.hint}>
+                {coachRegistration ? text(
+                  `Akun baru: minimal ${PASSWORD_MIN_LENGTH} karakter. Jika sudah punya akun Samaloop, gunakan kata sandi akun tersebut.`,
+                  `New accounts: at least ${PASSWORD_MIN_LENGTH} characters. If you already have a Samaloop account, use its existing password.`,
+                ) : passwordHint}
+              </p>
+              <label htmlFor="confirmPassword">
+                {text("Konfirmasi kata sandi", "Confirm password")}
+                <input id="confirmPassword" name="confirmPassword" type={showPassword ? "text" : "password"} autoComplete="new-password" required minLength={coachRegistration ? undefined : PASSWORD_MIN_LENGTH} maxLength={128} />
+              </label>
+            </>}
             {(login || coachRegistration) && <div className={styles.forgot}><Link href={`${prefix}/forgot-password`}>{text("Lupa kata sandi?", "Forgot password?")}</Link></div>}
             {registration && <div className={styles.agreements}>
               <label><input type="checkbox" name="terms" required /><span>{text("Saya menyetujui", "I agree to the")} <Link href={`${prefix}/terms-conditions`} target="_blank" rel="noopener noreferrer">{text("Syarat & Ketentuan", "Terms & Conditions")}</Link>.</span></label>

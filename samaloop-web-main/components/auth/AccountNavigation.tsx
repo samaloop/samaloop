@@ -8,7 +8,7 @@ import { useLocale } from "@/context/LocaleContext";
 import { COACH_SESSION_KEY, type WebSession } from "@/lib/coach/model";
 import styles from "./Profile.module.css";
 
-export default function AccountNavigation() {
+export default function AccountNavigation({ onNavigate }: { onNavigate?: () => void }) {
   const { locale } = useLocale();
   const prefix = locale === "en" ? "/en" : "";
   const profileLabel = locale === "en" ? "My Profile" : "Profil Saya";
@@ -38,7 +38,7 @@ export default function AccountNavigation() {
   };
   return (
     <div
-      className="d-flex flex-wrap align-items-center gap-2 ms-lg-3 mt-3 mt-lg-0"
+      className={`d-flex flex-wrap align-items-center gap-2 ms-lg-3 mt-3 mt-lg-0 ${data?.user ? "" : styles.guestActions}`}
       style={{ fontSize: 13 }}
     >
       {data?.user ? (
@@ -63,13 +63,14 @@ export default function AccountNavigation() {
           </button>
         </>
       ) : (
-        <Link
-          className="btn btn-sm"
-          style={{ background: "#ffa126", color: "#282015", fontWeight: 600 }}
-          href={`${prefix}/login`}
-        >
-          {locale === "en" ? "Sign In" : "Masuk"}
-        </Link>
+        <>
+          <Link className={`${styles.navAuthLink} ${styles.navSignIn}`} href={`${prefix}/login`} onClick={onNavigate}>
+            {locale === "en" ? "Sign In" : "Masuk"}
+          </Link>
+          <Link className={`${styles.navAuthLink} ${styles.navRegister}`} href={`${prefix}/register`} onClick={onNavigate}>
+            {locale === "en" ? "Sign Up" : "Daftar"}
+          </Link>
+        </>
       )}
       {error && <span role="alert">{error}</span>}
     </div>

@@ -1,6 +1,6 @@
 export const AUTH_COOKIE_NAME = "samaloop-auth";
 export const POLICY_VERSION = "2026-11-03";
-export const PASSWORD_MIN_LENGTH = 15;
+export const PASSWORD_MIN_LENGTH = 8;
 export const authCookieAttributes = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",

@@ -40,7 +40,7 @@ Before public launch:
    Recovery link: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery`
 
    These fixed links default to Indonesian. Add `&locale=en` for an English template. Disable link tracking on authentication email links. Token-hash links are single-use and should not be prefetched by email scanners; consider an intermediate explicit-confirmation page if your email provider scans links.
-4. Set the Auth password minimum to 15 characters to match the UI and server validation (maximum 128). Password managers and paste are supported. Additional dashboard rules must match the displayed guidance.
+4. In Supabase Auth settings, set the minimum password length to 8 characters and leave character-type requirements unset. Password managers and paste are supported.
 5. Verify real confirmation and recovery delivery using an address you control. No real email was sent during automated QA.
 
 Suggested confirmation copy:

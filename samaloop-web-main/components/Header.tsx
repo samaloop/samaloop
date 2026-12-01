@@ -241,7 +241,7 @@ const Header = () => {
                 </button>
               </form>
               {languageSwitcherUI}
-              <AccountNavigation />
+              <AccountNavigation onNavigate={handleToggle} />
             </div>
           </>
         ) : (
