@@ -52,6 +52,10 @@ type Booking = {
   id: string;
   created_at: string;
   payment_status: string;
+  coupon_code: string | null;
+  original_amount: number | null;
+  discount_amount: number | null;
+  final_amount: number | null;
   profiles: { id: string; name: string; slug: string } | null;
   payments: Payment[];
   coaching_sessions: Session[];
@@ -658,6 +662,12 @@ export default function ProfileDashboard({
               b.created_at.localeCompare(a.created_at),
             )[0];
             const payment = paid || latestPayment;
+            const currency = new Intl.NumberFormat(en ? "en-US" : "id-ID", {
+              style: "currency",
+              currency: "IDR",
+              maximumFractionDigits: 2,
+              minimumFractionDigits: 0,
+            });
             const status =
               session?.status || (paid ? "WAITING_SCHEDULE" : "UNPAID");
             const statusTitle =
@@ -709,13 +719,21 @@ export default function ProfileDashboard({
                     <div>
                       <dt>{text("Pembayaran", "Payment")}</dt>
                       <dd>
-                        {paid ? text("Lunas", "Paid") : payment.status === "PENDING" ? text("Menunggu pembayaran", "Awaiting payment") : payment.status}
+                        {paid ? (booking.final_amount === 0 ? text("Kupon gratis", "Free with coupon") : text("Lunas", "Paid")) : payment.status === "PENDING" ? text("Menunggu pembayaran", "Awaiting payment") : payment.status}
                         {" · "}
-                        {new Intl.NumberFormat(en ? "en-US" : "id-ID", {
-                          style: "currency",
-                          currency: "IDR",
-                          maximumFractionDigits: 0,
-                        }).format(Number(payment.amount))}
+                        {currency.format(Number(payment.amount))}
+                      </dd>
+                    </div>
+                  )}
+                  {booking.coupon_code && (
+                    <div>
+                      <dt>{text("Kupon", "Coupon")} {booking.coupon_code}</dt>
+                      <dd>
+                        {currency.format(Number(booking.original_amount))}
+                        {" − "}
+                        {currency.format(Number(booking.discount_amount))}
+                        {" = "}
+                        {currency.format(Number(booking.final_amount))}
                       </dd>
                     </div>
                   )}

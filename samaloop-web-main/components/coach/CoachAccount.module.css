@@ -65,6 +65,17 @@
 .checks label:has(input:checked) { border-color: #efb76a; background: #fff5e7; }
 .checks input { accent-color: #ad561a; }
 .checks label:has(input:disabled) { opacity: .55; }
+.credentialNote {
+  margin: 0;
+  padding: 12px clamp(14px, 3vw, 24px);
+  border: 1px solid #e8e0d8;
+  border-radius: 12px;
+  background: #faf8f5;
+  color: #645c53;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.credentialNote strong { display: block; margin-bottom: 4px; color: #27231e; }
 .reviewBody { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 0; }
 @media (max-width: 620px) {
   .grid { grid-template-columns: 1fr; gap: 14px; }

@@ -302,6 +302,14 @@ export default function CoachProfileForm({ initial, options, locale }: { initial
         </fieldset>)}
       </fieldset>
 
+      <p className={styles.credentialNote}>
+        <strong>{text("Kredensial", "Credentials")}</strong>
+        {text(
+          "Hanya admin Samaloop yang dapat mengubah kredensial pada profil Anda. Untuk mengajukan perubahan, hubungi admin Samaloop dan sertakan salinan sertifikat sebagai bukti.",
+          "Only Samaloop admins can update the credentials on your profile. To request a change, contact the Samaloop admin team and provide a copy of your certificate.",
+        )}
+      </p>
+
       <fieldset className={styles.section} disabled={busy}>
         <legend>{text("Tentang saya", "About me")}</legend>
         <BilingualEditor

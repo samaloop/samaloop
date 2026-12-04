@@ -7,9 +7,12 @@ import useSWR from "swr";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type PublicProfile } from "@/lib/booking/profile";
-// import TermsConditions from "@/app/terms-conditions/page";
 
-
+type CouponQuote = {
+  originalAmount: number;
+  discountAmount: number;
+  finalAmount: number;
+};
 
 const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
   const [loading, setLoading] = useState(false);
@@ -18,6 +21,11 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
 
   const [registrationId, setRegistrationId] = useState<string | null>(null);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
+  const [complimentary, setComplimentary] = useState(false);
+  const [couponCode, setCouponCode] = useState("");
+  const [couponQuote, setCouponQuote] = useState<(CouponQuote & { requestId: string; coachId: string }) | null>(null);
+  const [couponError, setCouponError] = useState("");
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
   const paymentWindowRef = useRef<Window | null>(null);
   const router = useRouter();
   const prefix = locale === "en" ? "/en" : "";
@@ -58,6 +66,18 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
 
   // Tambahkan state ini di dalam komponen CoachingModal
   const [paymentStep, setPaymentStep] = useState<"FORM" | "CHOOSE" | "XENDIT_PENDING">("FORM");
+  useEffect(() => {
+    if (isOpen || !paymentConfirmed) return;
+    setPaymentConfirmed(false);
+    setComplimentary(false);
+    setPaymentStep("FORM");
+    setIsSuccess(false);
+    setRegistrationId(null);
+    setPaymentUrl(null);
+    setCouponCode("");
+    setCouponQuote(null);
+    setCouponError("");
+  }, [isOpen, paymentConfirmed]);
 
   //fee parsing
   const rawFee = coach?.consultation_fee;
@@ -67,11 +87,20 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
   const consultationFee = (!isNaN(parsedFee) && parsedFee > 0) ? parsedFee : 150000;
 
   // Formatter Rupiah
-  const formattedFee = new Intl.NumberFormat(locale === "en" ? "en-US" : "id-ID", {
+  const currency = new Intl.NumberFormat(locale === "en" ? "en-US" : "id-ID", {
     style: "currency",
     currency: "IDR",
-    maximumFractionDigits: 0,
-  }).format(consultationFee);
+    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+  });
+  const appliedCoupon = couponQuote?.coachId === coach?.id ? couponQuote : null;
+  const text = (id: string, en: string) => locale === "en" ? en : id;
+  const couponMessages: Record<string, string> = {
+    COUPON_INVALID: text("Kupon tidak valid, di luar periode, atau tidak berlaku untuk coach ini.", "This coupon is invalid, outside its campaign dates, or unavailable for this coach."),
+    COUPON_EXHAUSTED: text("Kuota kupon sudah habis.", "This coupon has reached its usage limit."),
+    COUPON_ALREADY_USED: text("Akun ini sudah mencapai batas pemakaian kupon.", "This account has reached its coupon usage limit."),
+    COUPON_PRICE_CHANGED: text("Harga berubah. Pakai ulang kupon untuk melihat total terbaru.", "The price changed. Apply the coupon again to see the new total."),
+  };
 
 
   useEffect(() => {
@@ -88,7 +117,7 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
             setPaymentConfirmed(true); clearInterval(pollingInterval);
           }
         } catch { /* Temporary network errors are retried on the next poll. */ }
-      }, 4000); // Cek tiap 2 detik
+      }, 4000);
     }
 
     return () => {
@@ -113,8 +142,35 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
 
   if (!isOpen) return null;
 
+  const applyCoupon = async () => {
+    setCouponError("");
+    setCouponQuote(null);
+    if (!/^[A-Z0-9_-]{3,40}$/.test(couponCode.trim().toUpperCase())) {
+      setCouponError(couponMessages.COUPON_INVALID);
+      return;
+    }
+    setCheckingCoupon(true);
+    try {
+      const { data } = await axios.post<CouponQuote>("/api/coach_registration", {
+        action: "quote", coach_id: coach.id, couponCode,
+      });
+      setCouponQuote({ ...data, requestId: crypto.randomUUID(), coachId: coach.id });
+    } catch (error) {
+      const code = axios.isAxiosError(error) ? error.response?.data?.error : undefined;
+      if (code === "AUTH_REQUIRED") router.push(`${prefix}/login?next=${encodeURIComponent(returnPath)}`);
+      else setCouponError(couponMessages[code] || text("Kupon belum bisa diperiksa. Coba lagi.", "Could not check the coupon. Try again."));
+    } finally {
+      setCheckingCoupon(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (loading || checkingCoupon) return;
+    if (couponCode.trim() && !appliedCoupon) {
+      setCouponError(text("Klik Pakai Kupon atau kosongkan kolom untuk lanjut.", "Apply the coupon or clear the field to continue."));
+      return;
+    }
     setLoading(true);
     setSubmitError("");
 
@@ -140,7 +196,11 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
       readiness_to_start: formData.get("readiness_to_start"),
       ethics_agreement: agreed.ethics,
       consistency_agreement: agreed.consistency,
-      terms_conditions: agreed.terms
+      terms_conditions: agreed.terms,
+      ...(appliedCoupon && {
+        couponCode, requestId: appliedCoupon.requestId,
+        originalAmount: appliedCoupon.originalAmount, finalAmount: appliedCoupon.finalAmount,
+      }),
     };
 
     if (!focusAreas.length) {
@@ -149,12 +209,10 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
     }
     try {
       const res = await axios.post('/api/coach_registration', payload);
-      if (res.data.paymentUrl) {
-        // setRegistrationId(res.data.id); // 5. PASTIKAN API Anda mengirimkan 'id' registrasi
-        // setPaymentUrl(res.data.paymentUrl);
-        // setIsSuccess(true);
-        // window.open(res.data.paymentUrl, '_blank');
-
+      if (res.data.complimentary) {
+        setComplimentary(true);
+        setPaymentConfirmed(true);
+      } else if (res.data.paymentUrl) {
         setRegistrationId(res.data.id);
         setPaymentUrl(res.data.paymentUrl); // URL Xendit sudah siap di background
         setPaymentStep("CHOOSE"); // <--- PINDAH KE PILIHAN PEMBAYARAN
@@ -165,6 +223,11 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
       if (code === "AUTH_REQUIRED") router.push(`${prefix}/login?next=${encodeURIComponent(returnPath)}`);
       else if (code === "COACH_CANNOT_BOOK") setSubmitError(locale === "en" ? "Coach accounts cannot book sessions." : "Akun coach tidak bisa melakukan booking.");
       else if (code === "PROFILE_INCOMPLETE") router.push(`${prefix}/account?next=${encodeURIComponent(returnPath)}`);
+      else if (couponMessages[code]) {
+        setCouponQuote(null);
+        setCouponError(couponMessages[code]);
+      }
+      else if (code === "PAYMENT_SETUP_PENDING") setSubmitError(text("Tautan pembayaran sedang disiapkan. Coba lagi sebentar lagi atau cek Riwayat Booking.", "Your payment link is being prepared. Try again shortly or check Booking History."));
       else setSubmitError(code === "PAYMENT_SETUP_FAILED" ? (locale === "en" ? "Your booking is saved, but payment setup failed. Open Booking History and contact admin before booking again." : "Booking tersimpan, tetapi tautan pembayaran belum tersedia. Buka Riwayat Booking dan hubungi admin sebelum membuat booking baru.") : (locale === "en" ? "Could not process your booking. Please check your details and try again." : "Booking belum dapat diproses. Periksa data Anda dan coba lagi."));
     } finally {
       setLoading(false);
@@ -186,9 +249,9 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
 
           <div className="modal-body p-4">
             {submitError && <div className="alert alert-danger" role="alert">{submitError} <Link href={`${prefix}/account?tab=history`}>{locale === "en" ? "Booking History" : "Riwayat Booking"}</Link></div>}
-            {paymentStep === "FORM" && !profileError && (profileLoading || !profileValidated) && <p role="status">{locale === "en" ? "Loading your profile…" : "Memuat profil Anda…"}</p>}
-            {paymentStep === "FORM" && (profileError || (account && account.missing.length > 0)) && <div className="alert alert-warning"><p>{locale === "en" ? "Sign in and complete your name, phone number and domicile before booking." : "Masuk dan lengkapi nama, nomor telepon, serta domisili sebelum booking."}</p><Link href={`${prefix}/${profileError?.message === "AUTH_REQUIRED" ? "login" : "account"}?next=${encodeURIComponent(returnPath)}`}>{locale === "en" ? "Continue to My Account" : "Lanjutkan ke Akun Saya"}</Link></div>}
-            {paymentStep === "FORM" && profileValidated && account && !account.missing.length && !profileError && (
+            {paymentStep === "FORM" && !paymentConfirmed && !profileError && (profileLoading || !profileValidated) && <p role="status">{locale === "en" ? "Loading your profile…" : "Memuat profil Anda…"}</p>}
+            {paymentStep === "FORM" && !paymentConfirmed && (profileError || (account && account.missing.length > 0)) && <div className="alert alert-warning"><p>{locale === "en" ? "Sign in and complete your name, phone number and domicile before booking." : "Masuk dan lengkapi nama, nomor telepon, serta domisili sebelum booking."}</p><Link href={`${prefix}/${profileError?.message === "AUTH_REQUIRED" ? "login" : "account"}?next=${encodeURIComponent(returnPath)}`}>{locale === "en" ? "Continue to My Account" : "Lanjutkan ke Akun Saya"}</Link></div>}
+            {paymentStep === "FORM" && !paymentConfirmed && profileValidated && account && !account.missing.length && !profileError && (
               <form onSubmit={handleSubmit} className="row g-3">
                 {/* SEKSI 1: DATA DIRI */}
                 <h6 className="fw-bold border-bottom pb-2" style={{ color: '#ff7403' }}>{t("Personal Information", locale)}</h6>
@@ -329,12 +392,52 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
                         <small className="text-muted">{t("Administrative fee for connecting with the coach and the introductory session via Zoom meeting.", locale)}</small>
                       </div>
                       <div className="text-end">
-                        <span className="fs-5 fw-bold text-dark">{formattedFee}</span>
+                        <span className="fs-5 fw-bold text-dark">{currency.format(appliedCoupon?.originalAmount ?? consultationFee)}</span>
                       </div>
                     </div>
                   </div>
 
-                  {/* NOTE TAMBAHAN DI BAWAH KOTAK BIAYA */}
+                  <div className="mt-3">
+                    <label className="form-label" htmlFor="booking-coupon">{text("Kode Kupon", "Coupon Code")}</label>
+                    <div className="input-group">
+                      <input
+                        id="booking-coupon"
+                        className="form-control"
+                        autoComplete="off"
+                        maxLength={40}
+                        value={couponCode}
+                        disabled={checkingCoupon || loading}
+                        onChange={(event) => {
+                          setCouponCode(event.target.value);
+                          setCouponQuote(null);
+                          setCouponError("");
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            if (!checkingCoupon && !loading && !appliedCoupon) void applyCoupon();
+                          }
+                        }}
+                      />
+                      <button type="button" className="btn btn-outline-secondary" disabled={checkingCoupon || loading || !!appliedCoupon} onClick={applyCoupon}>
+                        {checkingCoupon ? text("Memeriksa…", "Checking…") : text("Pakai Kupon", "Apply Coupon")}
+                      </button>
+                    </div>
+                    {couponError && <p className="text-danger small mt-2 mb-0" role="alert">{couponError}</p>}
+                    {appliedCoupon && (
+                      <div className="mt-2" role="status">
+                        <div className="d-flex justify-content-between">
+                          <span>{text("Potongan kupon", "Coupon discount")}</span>
+                          <span>−{currency.format(appliedCoupon.discountAmount)}</span>
+                        </div>
+                        <div className="d-flex justify-content-between fw-bold">
+                          <span>{text("Total", "Total")}</span>
+                          <span>{currency.format(appliedCoupon.finalAmount)}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   <p className="mt-2 mb-0" style={{ fontSize: '11.5px', color: '#6c757d', fontStyle: 'italic', lineHeight: '1.4' }}>
                     * {locale === "en"
                       ? "Please note: This initial payment is for the consultation session only. Package coaching fees (if applicable) will be discussed separately after your consultation."
@@ -346,7 +449,7 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
                 <div className="col-12 mt-4 text-end">
                   <button
                     type="submit"
-                    disabled={loading || !canSubmit}
+                    disabled={loading || checkingCoupon || !canSubmit}
                     className="btn px-5 py-2 text-white fw-bold shadow-sm"
                     style={{
                       backgroundColor: canSubmit ? '#f59e42' : '#cccccc',
@@ -357,7 +460,7 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
                     {loading ? (
                       <span className="spinner-border spinner-border-sm me-2"></span>
                     ) : (
-                      t("Submit Application", locale)
+                      appliedCoupon?.finalAmount === 0 ? text("Konfirmasi Booking", "Confirm Booking") : t("Submit Application", locale)
                     )}
                   </button>
                   {!canSubmit && <p className="text-danger small mt-2 text-end">{locale === "en" ? "Accept the agreements above to continue." : "Setujui pernyataan di atas untuk melanjutkan."}</p>}
@@ -418,7 +521,7 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
             {paymentConfirmed && (
               <div className="text-center py-5">
                 <IoCheckmarkCircle size={80} color="#28a745" className="mb-3" />
-                <h4 className="fw-bold">Pembayaran Berhasil!</h4>
+                <h4 className="fw-bold">{complimentary ? text("Booking Terkonfirmasi · Rp0", "Booking Confirmed · Rp0") : text("Pembayaran Berhasil!", "Payment Successful!")}</h4>
                 <p>{locale === "en" ? "Your session is now Waiting Schedule. Coordinate with admin through Booking History." : "Status sesi Anda kini Waiting Schedule. Koordinasikan jadwal dengan admin melalui Riwayat Booking."}</p>
                 <Link className="btn btn-outline-secondary me-2" href={`${prefix}/account?tab=history`}>{locale === "en" ? "Booking History" : "Riwayat Booking"}</Link>
                 <button className="btn btn-primary" onClick={onClose}>Selesai</button>

@@ -1,11 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/auth/admin';
-import { Resend } from 'resend';
-import { paymentEmailHtml } from '@/lib/email/payment';
-
-const resend = new Resend(process.env.RESEND_API_KEY);
-const UmpanBalikClient= "https://forms.gle/6dHzg2znbJ5LPoZd8";
-const UmpanBalikCoach= "https://forms.gle/yEfL9uBVs3wBuvYw6";
+import { sendBookingConfirmation } from '@/lib/email/send-booking-confirmation';
 
 const supabaseAdmin = createAdminClient();
 
@@ -87,55 +82,7 @@ export async function POST(req: NextRequest) {
       const updateSuccess = !payUpdateError && !regUpdateError;
       if (!updateSuccess) return NextResponse.json({ message: 'Payment update failed' }, { status: 500 });
       
-      // 5. Kirim Batch Email via Resend
-      if (updateSuccess) {
-        // const isAppProduction = process.env.NEXT_PUBLIC_APP_ENV === 'production';
-        //  const fromEmail = isAppProduction ? 'SamaLoop <admin@samaloop.com>' : 'onboarding@resend.dev';
-        const fromEmail ='SamaLoop <admin@samaloop.com>'
-
-        const coachEmail = reg.profiles?.contact?.email || 'loop.samaloop@gmail.com';
-        const coachPhone = reg.profiles?.contact?.phone || 'Belum tersedia'; 
-        const coachName = reg.profiles?.name || 'Coach SamaLoop';
-        
-        const adminWhatsApp = '6285770916736';
-
-        try {
-          const { clientHtml, coachHtml } = paymentEmailHtml({
-            client: reg,
-            coachName,
-            coachEmail,
-            coachPhone,
-            adminWhatsApp,
-            clientFeedbackUrl: UmpanBalikClient,
-            coachFeedbackUrl: UmpanBalikCoach,
-          });
-          await resend.batch.send([
-            // EMAIL UNTUK USER (KLIEN)
-            {
-              from: fromEmail,
-              to: reg.email,
-              // to: isAppProduction ? reg.email : 'loop.samaloop@gmail.com',
-              subject: `[SamaLoop] Konfirmasi Pembayaran & Detail Sesi Coaching`,
-              html: clientHtml,
-            },
-            // EMAIL UNTUK COACH (DENGAN DATA COACHEE LENGKAP)
-            {
-              from: fromEmail,
-              to: coachEmail,
-              // to: isAppProduction ? coachEmail : 'loop.samaloop@gmail.com',
-              // cc: isAppProduction ? 'loopindonesia@gmail.com' : 'loop.samaloop@gmail.com',
-              cc: 'loop.samaloop@gmail.com',
-              subject: `[SamaLoop] Inkuiri Klien Baru (Terkonfirmasi): ${reg.name}`,
-              html: coachHtml,
-            }
-          ]);
-          console.log("DEBUG - Webhook sukses diproses dan Email terkirim.");
-        } catch (emailErr) {
-          console.error("ERROR - Gagal mengirim email via Resend:", emailErr);
-        }
-      } else {
-        console.error("ERROR - Gagal sinkronisasi data database status.", { payUpdateError, regUpdateError });
-      }
+      await sendBookingConfirmation(reg);
     }
 
     return NextResponse.json({ received: true });

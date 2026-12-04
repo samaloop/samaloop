@@ -22,6 +22,7 @@ type PaymentEmailDetails = {
   adminWhatsApp: string;
   clientFeedbackUrl: string;
   coachFeedbackUrl: string;
+  complimentary?: boolean;
 };
 
 const detail = (value?: string | null) => escapeEmailHtml(value || "-");
@@ -68,7 +69,7 @@ const coachSteps = [
 ];
 
 export function paymentEmailHtml({
-  client, coachName, coachEmail, coachPhone, adminWhatsApp, clientFeedbackUrl, coachFeedbackUrl,
+  client, coachName, coachEmail, coachPhone, adminWhatsApp, clientFeedbackUrl, coachFeedbackUrl, complimentary,
 }: PaymentEmailDetails) {
   const coachDisplayName = escapeEmailHtml(coachName);
   const clientWhatsApp = whatsapp(client.phone_number || "");
@@ -77,11 +78,13 @@ export function paymentEmailHtml({
   const focusAreas = Array.isArray(client.focus_areas) ? client.focus_areas.join(", ") : client.focus_areas;
 
   const clientHtml = emailLayout({
-    title: "Konfirmasi Pembayaran",
+    title: complimentary ? "Konfirmasi Booking · Rp0" : "Konfirmasi Pembayaran",
     subtitle: "Inkuiri Coaching SamaLoop",
     body: `
       <p style="margin:0 0 12px;">Yth. <strong>Bpk/Ibu ${escapeEmailHtml(client.name)}</strong>,</p>
-      <p style="margin:0 0 16px;">Terima kasih telah mempercayakan perjalanan pengembangan diri Anda bersama Samaloop. Kami ingin menginformasikan bahwa pembayaran administrasi untuk inkuiri sesi coaching Anda telah <strong>berhasil kami terima</strong>.</p>
+      <p style="margin:0 0 16px;">${complimentary
+        ? "Booking konsultasi Anda sudah terkonfirmasi dengan kupon. Total biaya <strong>Rp0</strong>."
+        : "Terima kasih telah mempercayakan perjalanan pengembangan diri Anda bersama Samaloop. Kami ingin menginformasikan bahwa pembayaran administrasi untuk inkuiri sesi coaching Anda telah <strong>berhasil kami terima</strong>."}</p>
       ${emailSection("Detail Coach Anda", detailsTable([
         ["Nama Coach", coachDisplayName],
         ["Email Coach", escapeEmailHtml(coachEmail).replace("@", "@<wbr>")],

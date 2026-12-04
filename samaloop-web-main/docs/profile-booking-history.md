@@ -57,3 +57,13 @@ A server-only service role key is needed to store provider payment records after
 - TypeScript, lint, and isolated production build.
 - `PROFILE_BROWSER_QA=1 node scripts/booking/check.cjs`: uses two temporary accounts and synthetic coach/payment records; verifies owner isolation, snapshots, timestamp integrity, profile gates, payment trigger replay safety, atomic completion, review privacy, and admin cancellation. It runs Chrome screenshots at desktop/mobile sizes and checks booking autofill and guest redirect. Requires the local server at http://localhost:3100 and Google Chrome on macOS. All fixtures are removed in finally. No invoices or emails are created.
 - Use `NEXT_BUILD_DIR=.next-auth-qa` for build/start to avoid interfering with an existing dev server.
+
+## Kupon konsultasi
+
+Terapkan migration `202612040001_booking_coupons.sql` sebelum deploy web. Migration ini membuat tabel `booking_coupons` untuk pengelolaan lewat Supabase Table Editor dan belum memasukkan kupon apa pun.
+
+- Isi `code` dengan 3–40 karakter huruf kapital, angka, garis bawah, atau tanda hubung. Isi `discount_percent` dengan `100` untuk booking gratis.
+- Masukkan `starts_at` dan `ends_at` dengan offset `+07:00` untuk jadwal WIB. Kupon berlaku mulai `starts_at` dan berakhir tepat saat `ends_at`.
+- Isi `coach_id` untuk membatasi kupon ke satu coach, atau biarkan kosong untuk semua coach. Isi `max_uses` untuk batas total. `max_uses_per_account` default ke satu. Set `active` ke `false` selama menyiapkan campaign.
+- Pemakaian dihitung saat booking tersimpan. Booking berbayar yang belum dilunasi dan booking yang dibatalkan tetap memakai kuota. Harga awal, potongan, harga akhir, dan kode kupon tercatat pada booking.
+- Booking Rp0 dicatat sebagai pembayaran internal `COUPON` sebesar nol dan memakai alur sesi yang sama dengan pembayaran Xendit. Samaloop mengirim konfirmasi booking ke klien dan coach.
