@@ -15,7 +15,7 @@
   justify-content: center;
   min-height: 40px;
   padding: 6px 14px;
-  border: 1px solid #a94f0f;
+  border: 1px solid var(--site-border);
   border-radius: 8px;
   font-size: 14px;
   font-weight: 700;
@@ -23,13 +23,65 @@
   text-decoration: none;
   white-space: nowrap;
 }
-.navSignIn { background: #fff; color: #963f09; }
-.navSignIn:hover { background: #fff3e5; color: #793207; }
-.navRegister { background: #ffa126; border-color: #ffa126; color: #302213; }
-.navRegister:hover { background: #f4941c; border-color: #f4941c; color: #302213; }
-.navAuthLink:focus-visible { outline: 2px solid #a94f0f; outline-offset: 3px; }
+.navSignIn { background: #fff; color: var(--site-accent); }
+.navSignIn:hover { background: var(--site-tint); color: var(--site-accent); }
+.navRegister { background: var(--site-action-fill); border-color: transparent; border-radius: var(--site-action-radius); color: var(--site-action-ink); }
+.navRegister:hover { background: var(--site-action-fill-hover); color: var(--site-action-ink); }
+.navAuthLink:focus-visible,
+.accountButton:focus-visible { outline: 2px solid var(--site-accent); outline-offset: 3px; }
+.accountButton {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--site-action-radius);
+  color: var(--primary-color);
+}
+.accountButton:hover { color: var(--site-accent); }
+.logoutButton {
+  border-color: var(--site-accent);
+  border-radius: var(--site-action-radius);
+  background: transparent;
+  color: var(--site-accent);
+}
+.logoutButton:hover:not(:disabled) {
+  border-color: var(--site-action-ink);
+  color: var(--site-action-ink);
+}
+.logoutDialog {
+  width: min(calc(100% - 2rem), 27rem);
+  padding: clamp(1.25rem, 4vw, 1.75rem);
+  border: 1px solid var(--site-border);
+  border-radius: 1rem;
+  background: #fff;
+  color: var(--site-ink);
+  box-shadow: 0 1rem 3rem #27130933;
+}
+.logoutDialog::backdrop { background: #241e1a80; }
+.logoutDialog h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 750;
+}
+.logoutDialog > p:first-of-type {
+  margin: 0;
+  color: var(--site-muted);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.logoutActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.625rem;
+  margin-top: 1.25rem;
+}
+.logoutActions button { min-height: 44px; }
+.logoutActions button:disabled { opacity: 0.6; }
 @media (max-width: 991.98px) {
   .guestActions .navAuthLink { flex: 1; min-height: 44px; }
+  .logoutButton { min-height: 44px; }
 }
 .profileLayout { display: grid; gap: 22px; align-items: start; }
 .accountCard, .form {
@@ -110,8 +162,8 @@
 }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .primary, .outline { display: inline-flex; justify-content: center; align-items: center; gap: 8px; border-radius: 8px; padding: 11px 18px; font-size: 12px; font-weight: 700; text-decoration: none; cursor: pointer; line-height: 1.5; }
-.primary { background: #ffa126; border: 1px solid #ef941c; color: #302213; }
-.primary:hover { background: #f4941c; color: #302213; }
+.primary { background: var(--site-action-fill); border: 1px solid transparent; border-radius: var(--site-action-radius); color: var(--site-action-ink); }
+.primary:hover:not(:disabled) { background: var(--site-action-fill-hover); color: var(--site-action-ink); }
 .outline { background: white; border: 1px solid #e6bc95; color: #a94f0f; }
 .outline:hover { background: #fff8ef; color: #8b3e08; }
 .primary:disabled, .outline:disabled { opacity: .5; cursor: default; }
@@ -212,11 +264,4 @@
  .reference { margin-top: 12px; }
  .filters button { padding: 7px 10px; font-size: 13px; }
  .primary, .outline { padding: 10px 13px; font-size: 11px; }
- .accountButton {
-  --bs-btn-color: #a94f0f;
-  --bs-btn-border-color: #a94f0f;
-  --bs-btn-hover-color: #fff;
-  --bs-btn-hover-bg: #a94f0f;
-  --bs-btn-hover-border-color: #a94f0f;
-}
 }

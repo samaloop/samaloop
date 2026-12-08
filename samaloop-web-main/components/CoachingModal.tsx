@@ -450,12 +450,7 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
                   <button
                     type="submit"
                     disabled={loading || checkingCoupon || !canSubmit}
-                    className="btn px-5 py-2 text-white fw-bold shadow-sm"
-                    style={{
-                      backgroundColor: canSubmit ? '#f59e42' : '#cccccc',
-                      borderRadius: '8px',
-                      cursor: canSubmit ? 'pointer' : 'not-allowed'
-                    }}
+                    className="btn btn-primary px-5 py-2"
                   >
                     {loading ? (
                       <span className="spinner-border spinner-border-sm me-2"></span>

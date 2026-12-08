@@ -18,6 +18,10 @@ const string = (value: unknown, max: number) => {
 export function parseCoachChanges(value: unknown): CoachChanges {
   const input = record(value);
   const result: CoachChanges = {};
+  if (Object.hasOwn(input, "campaignActive")) {
+    if (typeof input.campaignActive !== "boolean") throw new Error("INVALID_COACH_PROFILE");
+    result.campaignActive = input.campaignActive;
+  }
   for (const field of Object.keys(limits) as (keyof typeof limits)[]) {
     if (Object.hasOwn(input, field)) result[field] = string(input[field], limits[field]);
   }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAuthClient } from "@/lib/auth/server";
 import { handleCoachRegistration } from "@/lib/coach/register";
-import { coachIdentity, findCoachProfileId } from "@/lib/coach/server";
+import { coachIdentity, findCoachProfileId, loadCoachName } from "@/lib/coach/server";
 import { PASSWORD_MIN_LENGTH, POLICY_VERSION, safeReturnPath } from "@/lib/auth/config";
 
 export const dynamic = "force-dynamic";
@@ -11,10 +11,25 @@ const emailValid = (value: string) => value.length <= 254 && /^[^\s@]+@[^\s@]+\.
 export async function GET(_request: NextRequest, { params }: { params: { action: string } }) {
   if (params.action !== "session") return reply({ error: "not_found" }, 404);
   try {
-    const identity = await coachIdentity();
+    const supabase = createAuthClient();
+    const identity = await coachIdentity(supabase);
     if (!identity) return reply({ user: null });
     const { user, profileId } = identity;
-    return reply({ user: { id: user.id, email: user.email, kind: profileId ? "coach" : "public" } });
+    const metadataName: unknown = user.user_metadata?.full_name ?? user.user_metadata?.name;
+    let profileName: string | null | undefined;
+    try {
+      if (profileId) {
+        profileName = await loadCoachName(profileId);
+      } else {
+        const { data } = await supabase.from("user_publik").select("nama_lengkap")
+          .eq("auth_user_id", user.id).maybeSingle<{ nama_lengkap: string | null }>();
+        profileName = data?.nama_lengkap;
+      }
+    } catch {
+      // A display-name lookup failure should not hide a verified session.
+    }
+    const displayName = profileName?.trim() || (typeof metadataName === "string" ? metadataName.trim() : "");
+    return reply({ user: { id: user.id, email: user.email, displayName: displayName || null, kind: profileId ? "coach" : "public" } });
   } catch { return reply({ error: "session_unavailable" }, 503); }
 }
 

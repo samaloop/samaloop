@@ -4,6 +4,8 @@ import { FiCalendar, FiStar } from "react-icons/fi";
 import { coachIdentity, historyPageSize, loadCoachHistory, loadCoachName, loadCoachProfile } from "@/lib/coach/server";
 import profileStyles from "@/components/auth/Profile.module.css";
 import CoachProfileForm from "./CoachProfileForm";
+import CoachCredentialNotice from "./CoachCredentialNotice";
+import CoachCampaignToggle from "./CoachCampaignToggle";
 import styles from "./CoachAccount.module.css";
 
 export type CoachSearchParams = { tab?: string; page?: string };
@@ -55,6 +57,8 @@ export default async function CoachAccountPage({ locale = "id", searchParams }: 
       <div><h1>{greeting}</h1>
         <p>{text("Kelola profil, lihat sesi coaching, dan baca ulasan.", "Manage your profile, view your coaching sessions, and read your reviews.")}</p></div>
     </header>
+    {tab === "profile" && <CoachCredentialNotice locale={language} />}
+    {tab === "profile" && profile && <CoachCampaignToggle initialActive={profile.values.campaignActive} locale={language} />}
     <nav className={`${profileStyles.tabs} ${styles.tabs}`} aria-label={text("Akun Coach", "Coach Account")}>
       {tabs.map(item => <Link key={item.id} href={item.id === "profile" ? base : `${base}?tab=${item.id}`} aria-current={tab === item.id ? "page" : undefined}>{item.label}</Link>)}
     </nav>

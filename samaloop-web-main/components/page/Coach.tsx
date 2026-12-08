@@ -5,7 +5,7 @@ import { useRef, useEffect, useState, type KeyboardEvent } from "react";
 import useSWR from "swr";
 import axios from "axios";
 import { GoHome } from "react-icons/go";
-import { FiClock, FiUsers, FiShare2, FiUser } from "react-icons/fi";
+import { FiClock, FiCreditCard, FiUsers, FiShare2, FiUser } from "react-icons/fi";
 import { FaChalkboardTeacher } from "react-icons/fa";
 import { FaLinkedin, FaSquareInstagram, FaTiktok, FaFacebook } from "react-icons/fa6";
 import { SiLinktree } from "react-icons/si";
@@ -14,6 +14,7 @@ import LocalizedLink from "@/components/LocalizedLink";
 import useBookingAccess from "@/hooks/useBookingAccess";
 import { COACH_SESSION_KEY, type WebSession } from "@/lib/coach/model";
 import CoachingModal from "@/components/CoachingModal";
+import CoachCampaignTag from "@/components/CoachCampaignTag";
 import styles from "./Coach.module.css";
 
 type Localized = string | { id?: string; en?: string } | null;
@@ -22,6 +23,7 @@ type Credential = { name?: string; abbreviation?: string; logo?: string };
 type Review = { review_id: number; description?: string; reviewer_name: string | null; timestamp?: string };
 type CoachProfile = {
   id: string; name?: string; photo?: string; profession?: string;
+  campaign_active?: boolean;
   description?: Localized; method_info?: Localized; awards?: string; awards_en?: string;
   credential?: Credential; hour?: Category; client?: Category; price?: Category;
   contact?: Record<string, string>; consultation_fee?: number;
@@ -105,7 +107,9 @@ export default function Coach({ slug }: { slug: string }) {
     <nav aria-label="Breadcrumb" className={styles.breadcrumb}><LocalizedLink href="/" aria-label={label("Beranda", "Home")}><GoHome size={19} /></LocalizedLink><span aria-hidden="true">/</span><span aria-current="page">{coach.name}{credentials.some(item => item.abbreviation) && `, ${credentials.map(item => item.abbreviation).filter(Boolean).join(", ")}`}</span></nav>
     <header className={styles.header}>
       <div className={styles.photo}>{coach.photo ? <Image src={coach.photo} alt={coach.name || label("Foto coach", "Coach photo")} fill priority sizes="(max-width: 575px) 120px, 200px" /> : <FiUser size={70} aria-hidden="true" />}</div>
-      <div className={styles.identity}><h1>{label("Halo Saya,", "Hello, I am")} {coach.name}</h1>{coach.profession && <p className={styles.profession}>{coach.profession}</p>}
+      <div className={styles.identity}><h1>{label("Halo Saya,", "Hello, I am")} {coach.name}</h1>
+        {coach.campaign_active === true && <div className="mb-2"><CoachCampaignTag locale={locale} /></div>}
+        {coach.profession && <p className={styles.profession}>{coach.profession}</p>}
         <div className={styles.credentials}>{credentials.filter(item => item.logo).map((item, index) => <Image key={item.name || item.abbreviation || index} src={item.logo!} alt={item.name || item.abbreviation || label("Kredensial coach", "Coach credential")} width={90} height={40} className={styles.credentialLogo} />)}</div>
       </div>
       <button className={styles.share} onClick={share} aria-label={label("Salin tautan profil", "Copy profile link")} title={label("Bagikan profil", "Share profile")}><FiShare2 size={19} /></button>
@@ -120,8 +124,8 @@ export default function Coach({ slug }: { slug: string }) {
         <div><dt>{label("Total Klien", "Total Clients")}</dt><dd><FiUsers aria-hidden="true" /><span>{localized(coach.client?.name) || unavailable}</span></dd></div>
         <div><dt>{label("Metode Sesi", "Session Methods")}</dt><dd><FaChalkboardTeacher aria-hidden="true" /><span>{methods.join(", ") || unavailable}</span></dd></div>
         <div><dt>{label("Jenis Klien", "Client Types")}</dt><dd>{clients.length ? <ul>{clients.map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}</ul> : unavailable}</dd></div>
+        {prices.length > 0 && <div><dt>{label("Biaya coaching", "Coaching fee")}</dt><dd><FiCreditCard aria-hidden="true" /><span>{prices.join(" · ")}</span></dd></div>}
       </dl>
-      {!!prices.length && <div className={styles.prices}><span>{label("Biaya / Jam", "Fee / Hour")}</span><strong>{prices.join(" · ")}</strong></div>}
       {canBook && <button className={styles.bookButton} disabled={checkingBooking} onClick={requestBooking}>{checkingBooking ? label("Memeriksa profil…", "Checking profile…") : label("Jadwalkan Sesi Pertemuan", "Schedule a Session")}</button>}
       {bookingError && <p role="alert">{bookingError}</p>}
       {!!socials.length && <div className={styles.socialSection}><h2 className={styles.smallTitle}>{label("Sosial Media Coach", "Coach Social Media")}</h2><div className={styles.socials}>{socials.map(({ key, label: title, Icon }) => <a key={key} href={safeUrl(coach.contact?.[key])!} target="_blank" rel="noopener noreferrer" aria-label={title}><Icon size={26} /></a>)}</div></div>}

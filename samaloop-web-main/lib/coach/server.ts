@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAuthClient } from "@/lib/auth/server";
 import { createAdminClient } from "@/lib/auth/admin";
-import { coachCategories, contactFields, type CategoryField, type CoachOptions, type CoachProfile, type LocalizedText } from "./model";
+import { coachCategories, contactFields, isMissingCampaignColumn, type CategoryField, type CoachOptions, type CoachProfile, type LocalizedText } from "./model";
 
 export async function findCoachProfileId(client: SupabaseClient) {
   // The table exposes only profile_id and RLS resolves the caller's own row.
@@ -11,8 +11,7 @@ export async function findCoachProfileId(client: SupabaseClient) {
   return (data?.profile_id as string | undefined) ?? null;
 }
 
-export async function coachIdentity() {
-  const client = createAuthClient();
+export async function coachIdentity(client = createAuthClient()) {
   const { data: { user }, error } = await client.auth.getUser();
   if (error && error.status !== 401 && error.status !== 403 && error.name !== "AuthSessionMissingError") {
     throw new Error("Coach session lookup failed");
@@ -30,11 +29,14 @@ export async function loadCoachName(profileId: string) {
 
 export async function loadCoachProfile(profileId: string, email: string) {
   const admin = createAdminClient();
+  const profileColumns = "name,profession,photo,description,awards,awards_en,gender,age,hour,year,client,price,contact," +
+    "profile_specialities(speciality),profile_methods(method),profile_client_types(client_type),profile_prices(price)";
+  const profileQuery = admin.from("profiles").select(`campaign_active,${profileColumns}`).eq("id", profileId);
   const [profile, ...categories] = await Promise.all([
-    admin.from("profiles").select(
-      "name,profession,photo,description,awards,awards_en,gender,age,hour,year,client,price,contact," +
-      "profile_specialities(speciality),profile_methods(method),profile_client_types(client_type),profile_prices(price)",
-    ).eq("id", profileId).single(),
+    (async () => {
+      const result = await profileQuery.single();
+      return isMissingCampaignColumn(result.error) ? profileQuery.select(profileColumns).single() : result;
+    })(),
     ...Object.entries(coachCategories).map(async ([field, table]) => {
       const result = await admin.from(table).select("id,name").order("id");
       if (result.error) throw new Error("Coach category lookup failed");
@@ -59,6 +61,7 @@ export async function loadCoachProfile(profileId: string, email: string) {
   }
   const values: CoachProfile = {
     name: value("name"), profession: value("profession"), photo: value("photo"), email,
+    campaignActive: typeof row.campaign_active === "boolean" ? row.campaign_active : null,
     gender: value("gender"), age: value("age"), hour: value("hour"), year: value("year"), client: value("client"),
     contact: Object.fromEntries(contactFields.map(key => [key, asText(contact[key])])) as CoachProfile["contact"],
     specialities: related("profile_specialities", "speciality"), methods: related("profile_methods", "method"),

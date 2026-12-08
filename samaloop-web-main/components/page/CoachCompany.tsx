@@ -10,6 +10,7 @@ import axios from "axios";
 import { useState, useEffect } from "react";
 import { v4 as uuidv4 } from "uuid";
 import CoachingModal from "@/components/CoachingModal";
+import CoachCampaignTag from "@/components/CoachCampaignTag";
 
 // Halaman detail coach untuk coach yang terafiliasi company (unlisted).
 // Sengaja dipisah dari components/page/Coach.tsx karena rencananya desain
@@ -116,6 +117,9 @@ export default function CoachCompany({ slug, companySlug }: any) {
                   <br />
                   {coach.data.data[0].name}
                 </div>
+                {coach.data.data[0].campaign_active === true && (
+                  <div className="px-2 mt-2"><CoachCampaignTag locale={locale} /></div>
+                )}
 
                 {(coach.data.data[0].profile_specialities ?? []).length > 0 && (
                   <div className="coach-type-tagline px-2">

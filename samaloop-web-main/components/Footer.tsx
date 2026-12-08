@@ -33,8 +33,8 @@ const Footer = () => {
                     <LocalizedLink href="/">
                       <Image
                         priority
-                        src="/images/logo-white.png"
-                        alt="logo-white"
+                        src="/images/logo.png"
+                        alt="Samaloop"
                         width={300}
                         height={92}
                       />

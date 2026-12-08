@@ -6,24 +6,24 @@ type Props = {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const isEnglish = params.lang === 'en';
+
   return {
-    title: 'Samaloop',
-    description: 'Samaloop',
-    keywords: params.lang === 'en' ? 'Samaloop, Home' : 'Samaloop, Beranda',
+    title: isEnglish ? 'Samaloop | Find a Professional Coach' : 'Samaloop | Temukan Coach Profesional',
+    description: isEnglish
+      ? 'Find a professional coach from Loop Institute of Coaching to develop your strengths and reach your personal and professional goals.'
+      : 'Temukan coach profesional dari Loop Institute of Coaching untuk mengembangkan kekuatan Anda dan mencapai tujuan pribadi serta profesional.',
+    keywords: isEnglish ? 'Samaloop, Home' : 'Samaloop, Beranda',
     robots: {
       index: true,
       follow: true,
       nocache: true,
-      googleBot: {
-        index: true,
-        follow: false
-      },
     },
   }
 }
 
-export default async function Home() {
+export default async function Home({ params }: Props) {
   return (
-    <HomeComponent />
+    <HomeComponent locale={params.lang === 'en' ? 'en' : 'id'} />
   );
 }

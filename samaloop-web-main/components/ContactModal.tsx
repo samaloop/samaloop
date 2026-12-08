@@ -47,7 +47,6 @@ export default function ContactModal({ isOpen, onClose, onSubmit, coachName, loc
       <style jsx global>{`
         :root {
           --samaloop-orange: #F79F1F; 
-          --samaloop-orange-hover: #e08b0b; 
         }
 
         /* Animasi Backdrop */
@@ -99,22 +98,9 @@ export default function ContactModal({ isOpen, onClose, onSubmit, coachName, loc
         }
         .required-star { color: var(--samaloop-orange); }
 
-        /* Tombol Utama */
         .btn-samaloop-primary {
-            background-color: var(--samaloop-orange) !important;
-            border-color: var(--samaloop-orange) !important;
-            color: white !important;
-            border-radius: 50px;
             padding: 10px 24px;
-            font-weight: 600;
             width: 100%;
-            transition: all 0.3s ease;
-        }
-        .btn-samaloop-primary:hover:not(:disabled) {
-             background-color: var(--samaloop-orange-hover) !important;
-             border-color: var(--samaloop-orange-hover) !important;
-             transform: translateY(-2px);
-             box-shadow: 0 4px 12px rgba(247, 159, 31, 0.3);
         }
       `}</style>
 
@@ -188,7 +174,7 @@ export default function ContactModal({ isOpen, onClose, onSubmit, coachName, loc
                 </div>
 
                 <div className="d-grid gap-2 mb-2">
-                  <button type="submit" className="btn btn-samaloop-primary" disabled={isLoading}>
+                  <button type="submit" className="btn btn-primary btn-samaloop-primary" disabled={isLoading}>
                     {isLoading ? 'Loading...' : (locale === 'en' ? 'View Full Profile' : 'Lihat Profil Lengkap')}
                   </button>
                 </div>
