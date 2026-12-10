@@ -1,5 +1,7 @@
 "use client";
 
+import { LoadingSpinner } from "@/components/PendingButton";
+import usePendingAction from "@/hooks/usePendingAction";
 import { useState } from "react";
 import styles from "./CoachAccount.module.css";
 
@@ -9,14 +11,14 @@ export default function CoachCampaignToggle({ initialActive, locale }: {
 }) {
   const en = locale === "en";
   const [active, setActive] = useState(initialActive === true);
-  const [saving, setSaving] = useState(false);
+  const { pending, start, finish } = usePendingAction<"save">();
+  const saving = pending !== null;
   const [error, setError] = useState(false);
   const available = initialActive !== null;
 
   async function toggle() {
-    if (!available || saving) return;
+    if (!available || !start("save")) return;
     const next = !active;
-    setSaving(true);
     setError(false);
     const payload = new FormData();
     payload.set("changes", JSON.stringify({ campaignActive: next }));
@@ -27,7 +29,7 @@ export default function CoachCampaignToggle({ initialActive, locale }: {
     } catch {
       setError(true);
     } finally {
-      setSaving(false);
+      finish();
     }
   }
 
@@ -47,12 +49,14 @@ export default function CoachCampaignToggle({ initialActive, locale }: {
           aria-checked={active}
           aria-labelledby="coach-campaign-title"
           aria-describedby="coach-campaign-help"
-          aria-disabled={!available || saving}
+          disabled={!available || saving}
+          aria-busy={saving || undefined}
           onClick={toggle}
         >
           <span aria-hidden="true" />
         </button>
         <small role="status">
+          {saving && <><LoadingSpinner /> </>}
           {!available ? (en ? "Unavailable" : "Belum tersedia")
             : saving ? (en ? "Saving…" : "Menyimpan…")
             : active ? (en ? "On" : "Aktif") : (en ? "Off" : "Nonaktif")}

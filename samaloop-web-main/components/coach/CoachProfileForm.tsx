@@ -1,5 +1,7 @@
 "use client";
 
+import PendingButton from "@/components/PendingButton";
+import usePendingAction from "@/hooks/usePendingAction";
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FiUser } from "react-icons/fi";
@@ -131,10 +133,11 @@ export default function CoachProfileForm({ initial, options, locale }: { initial
   const [specialities, setSpecialities] = useState(initial.specialities);
   const [preview, setPreview] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { pending, start, finish } = usePendingAction<"profile" | "email">();
+  const busy = pending === "profile";
+  const emailBusy = pending === "email";
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [emailBusy, setEmailBusy] = useState(false);
   const [emailNotice, setEmailNotice] = useState("");
   const [emailError, setEmailError] = useState("");
   const [savedPhoto, setSavedPhoto] = useState(initial.photo);
@@ -158,6 +161,7 @@ export default function CoachProfileForm({ initial, options, locale }: { initial
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     setError("");
     setNotice("");
     const form = event.currentTarget;
@@ -195,7 +199,7 @@ export default function CoachProfileForm({ initial, options, locale }: { initial
       return;
     }
 
-    setBusy(true);
+    if (!start("profile")) return;
     const payload = new FormData();
     payload.set("changes", JSON.stringify(changes));
     if (photo) payload.set("photo", photo);
@@ -218,11 +222,12 @@ export default function CoachProfileForm({ initial, options, locale }: { initial
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : text("Profil belum bisa disimpan.", "Could not save your profile."));
-    } finally { setBusy(false); }
+    } finally { finish(); }
   }
 
   async function changeEmail(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     setEmailError("");
     setEmailNotice("");
     const email = String(new FormData(event.currentTarget).get("email") || "").trim().toLowerCase();
@@ -230,7 +235,7 @@ export default function CoachProfileForm({ initial, options, locale }: { initial
       setEmailError(text("Masukkan alamat email baru.", "Enter a new email address."));
       return;
     }
-    setEmailBusy(true);
+    if (!start("email")) return;
     try {
       const response = await fetch("/api/account/email", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, locale }),
@@ -239,7 +244,7 @@ export default function CoachProfileForm({ initial, options, locale }: { initial
       setEmailNotice(text("Ikuti petunjuk konfirmasi di email. Setelah terverifikasi, gunakan alamat baru untuk masuk.", "Follow the confirmation instructions in your inbox. After verification, sign in with your new address."));
     } catch {
       setEmailError(text("Permintaan perubahan email belum bisa diproses. Coba lagi.", "Could not request the email change. Please try again."));
-    } finally { setEmailBusy(false); }
+    } finally { finish(); }
   }
 
   return <>
@@ -341,7 +346,7 @@ export default function CoachProfileForm({ initial, options, locale }: { initial
         </div>
       </fieldset>
       <div className={profileStyles.actions}>
-        <button type="submit" className={profileStyles.primary} disabled={busy}>{busy ? text("Menyimpan…", "Saving…") : text("Simpan perubahan", "Save changes")}</button>
+        <PendingButton type="submit" className={profileStyles.primary} disabled={pending !== null} pending={busy} pendingLabel={text("Menyimpan…", "Saving…")}>{text("Simpan perubahan", "Save changes")}</PendingButton>
       </div>
       {notice && <p role="status" className={profileStyles.success}>{notice}</p>}
       {error && <p role="alert" className={profileStyles.error}>{error}</p>}
@@ -351,7 +356,7 @@ export default function CoachProfileForm({ initial, options, locale }: { initial
       <form method="post" onSubmit={changeEmail}>
         <p>{text("Alamat email profil dan login berubah setelah alamat baru terverifikasi.", "Your profile and sign-in email will change after the new address is verified.")}</p>
         <label className={styles.emailLabel}>{text("Alamat email baru", "New email address")}<input type="email" name="email" autoComplete="email" maxLength={254} required /></label>
-        <div><button className={profileStyles.outline} disabled={emailBusy}>{emailBusy ? text("Mengirim…", "Sending…") : text("Kirim konfirmasi", "Send confirmation")}</button></div>
+        <div><PendingButton type="submit" className={profileStyles.outline} disabled={pending !== null} pending={emailBusy} pendingLabel={text("Mengirim…", "Sending…")}>{text("Kirim konfirmasi", "Send confirmation")}</PendingButton></div>
         {emailNotice && <p role="status">{emailNotice}</p>}
         {emailError && <p role="alert" className={profileStyles.error}>{emailError}</p>}
       </form>

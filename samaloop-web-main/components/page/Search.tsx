@@ -1,5 +1,7 @@
 "use client";
 
+import PendingButton, { LoadingSpinner } from "@/components/PendingButton";
+import RetryButton from "@/components/RetryButton";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { FiChevronDown, FiChevronLeft, FiChevronRight, FiSearch, FiSliders, FiX } from "react-icons/fi";
@@ -52,6 +54,7 @@ export default function Search() {
     filters: draftFilters,
     page: 1,
   }));
+  const [searchAction, setSearchAction] = useState<"keyword" | "filters" | "reset" | null>(null);
   const filterPanel = useRef<HTMLElement>(null);
   const closePanel = useRef<HTMLButtonElement>(null);
   const resultsHeading = useRef<HTMLHeadingElement>(null);
@@ -59,6 +62,7 @@ export default function Search() {
   useEffect(() => {
     const specialities = urlSpecialities.split(",").filter(Boolean);
     setKeyword(urlKeyword);
+    setSearchAction(null);
     setDraftFilters((current) => ({ ...current, specialities }));
     setSearch((current) => ({
       keyword: urlKeyword,
@@ -86,6 +90,11 @@ export default function Search() {
   }
   const results = useSWR<CoachResults>(`/api/coachs/list?${query}`, fetcher);
 
+  const loadingResults = results.isLoading;
+  useEffect(() => {
+    if (!loadingResults) setSearchAction(null);
+  }, [loadingResults, searchAction]);
+
   const appliedOptions = groups.flatMap(({ key, source }) =>
     (search.filters[key] ?? []).map((id) => ({
       key,
@@ -97,6 +106,8 @@ export default function Search() {
 
   function applyKeyword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loadingResults) return;
+    setSearchAction("keyword");
     setSearch((current) => ({ ...current, keyword, page: 1 }));
   }
 
@@ -112,16 +123,21 @@ export default function Search() {
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loadingResults) return;
+    setSearchAction("filters");
     setSearch((current) => ({ ...current, filters: draftFilters, page: 1 }));
     if (filterPanel.current?.classList.contains("show")) closePanel.current?.click();
   }
 
   function resetFilters() {
+    if (loadingResults) return;
+    setSearchAction("reset");
     setDraftFilters({});
     setSearch((current) => ({ ...current, filters: {}, page: 1 }));
   }
 
   function removeFilter(key: FilterKey, id: string) {
+    if (loadingResults) return;
     setDraftFilters((current) => ({ ...current, [key]: current[key]?.filter((value) => value !== id) }));
     setSearch((current) => ({
       ...current,
@@ -131,6 +147,7 @@ export default function Search() {
   }
 
   function changePage(page: number) {
+    if (loadingResults || page === search.page) return;
     setSearch((current) => ({ ...current, page }));
     resultsHeading.current?.scrollIntoView({ block: "start" });
   }
@@ -169,7 +186,7 @@ export default function Search() {
             onChange={(event) => setKeyword(event.target.value)}
             placeholder={en ? "Search coach name" : "Cari nama coach"}
           />
-          <button className={styles.primary} type="submit">{t("Search", language)}</button>
+          <PendingButton className={styles.primary} type="submit" disabled={loadingResults} pending={loadingResults && searchAction === "keyword"} pendingLabel={en ? "Searching…" : "Mencari…"}>{t("Search", language)}</PendingButton>
         </form>
         <button
           className={styles.filterTrigger}
@@ -195,14 +212,15 @@ export default function Search() {
           <form className={styles.filterForm} onSubmit={applyFilters}>
             <div className={styles.filterHeader}>
               <h2 id="coach-filter-title">{en ? "Filters" : "Filter coach"}</h2>
-              <button
-                type="button"
+              <PendingButton
                 className={styles.reset}
                 onClick={resetFilters}
-                disabled={!hasDraftFilters && appliedOptions.length === 0}
+                disabled={loadingResults || (!hasDraftFilters && appliedOptions.length === 0)}
+                pending={loadingResults && searchAction === "reset"}
+                pendingLabel={en ? "Resetting…" : "Mereset…"}
               >
                 {t("Reset", language)}
-              </button>
+              </PendingButton>
               <button
                 ref={closePanel}
                 type="button"
@@ -248,7 +266,7 @@ export default function Search() {
               })}
             </div>
             <div className={styles.filterFooter}>
-              <button className={styles.primary} type="submit">{en ? "Apply filters" : "Terapkan filter"}</button>
+              <PendingButton className={styles.primary} type="submit" disabled={loadingResults} pending={loadingResults && searchAction === "filters"} pendingLabel={en ? "Applying filters…" : "Menerapkan filter…"}>{en ? "Apply filters" : "Terapkan filter"}</PendingButton>
             </div>
           </form>
         </aside>
@@ -268,6 +286,7 @@ export default function Search() {
                   <button
                     type="button"
                     aria-label={`${en ? "Remove filter" : "Hapus filter"}: ${label}`}
+                    disabled={loadingResults}
                     onClick={() => removeFilter(key, id)}
                   >
                     {label} <FiX aria-hidden="true" />
@@ -280,9 +299,7 @@ export default function Search() {
           {results.error && !results.data ? (
             <div className={styles.status} role="status">
               <p>{en ? "Coach profiles could not be loaded." : "Profil coach belum bisa dimuat."}</p>
-              <button type="button" className={styles.secondary} onClick={() => void results.mutate().catch(() => {})}>
-                {en ? "Try again" : "Coba lagi"}
-              </button>
+              <RetryButton className={styles.secondary} retry={results.mutate} en={en} />
             </div>
           ) : results.data ? (
             results.data.data.length > 0 ? (
@@ -295,27 +312,28 @@ export default function Search() {
               </p>
             )
           ) : (
-            <p className={styles.status} role="status">{en ? "Loading coaches…" : "Memuat daftar coach…"}</p>
+            <p className={styles.status} role="status"><LoadingSpinner /> {en ? "Loading coaches…" : "Memuat daftar coach…"}</p>
           )}
 
           {pageTotal > 1 && (
             <nav aria-label={en ? "Results pages" : "Halaman hasil"}>
               <ul className={styles.pagination}>
                 <li>
-                  <button type="button" aria-label={en ? "Previous page" : "Halaman sebelumnya"} onClick={() => changePage(search.page - 1)} disabled={search.page === 1}>
+                  <button type="button" aria-label={en ? "Previous page" : "Halaman sebelumnya"} onClick={() => changePage(search.page - 1)} disabled={loadingResults || search.page === 1}>
                     <FiChevronLeft aria-hidden="true" />
                   </button>
                 </li>
                 {paginationRange(search.page, pageTotal).map((item) => (
                   <li key={item}>
                     {typeof item === "number" ? (
-                      <button type="button" aria-current={search.page === item ? "page" : undefined} onClick={() => changePage(item)}>
+                      <button type="button" aria-current={search.page === item ? "page" : undefined} disabled={loadingResults || search.page === item} onClick={() => changePage(item)}>
                         {item}
                       </button>
                     ) : (
                       <button
                         type="button"
                         aria-label={item === "prev-gap" ? (en ? "Go back 5 pages" : "Mundur 5 halaman") : (en ? "Go forward 5 pages" : "Maju 5 halaman")}
+                        disabled={loadingResults}
                         onClick={() => changePage(item === "prev-gap" ? Math.max(1, search.page - 5) : Math.min(pageTotal, search.page + 5))}
                       >
                         &hellip;
@@ -324,7 +342,7 @@ export default function Search() {
                   </li>
                 ))}
                 <li>
-                  <button type="button" aria-label={en ? "Next page" : "Halaman berikutnya"} onClick={() => changePage(search.page + 1)} disabled={search.page >= pageTotal}>
+                  <button type="button" aria-label={en ? "Next page" : "Halaman berikutnya"} onClick={() => changePage(search.page + 1)} disabled={loadingResults || search.page >= pageTotal}>
                     <FiChevronRight aria-hidden="true" />
                   </button>
                 </li>

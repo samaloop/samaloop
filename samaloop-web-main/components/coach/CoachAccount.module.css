@@ -113,7 +113,7 @@
   content: "";
 }
 .campaignSwitch[aria-checked="true"] span { justify-content: flex-end; background: #087aaf; }
-.campaignSwitch[aria-disabled="true"] { opacity: 0.65; cursor: default; }
+.campaignSwitch:disabled { opacity: 0.65; cursor: default; }
 .campaignError { grid-column: 1 / -1; margin: 0; color: #a02e24; font-size: 13px; }
 .credentialNote {
   display: grid;

@@ -1,4 +1,6 @@
 "use client";
+import PendingButton from "@/components/PendingButton";
+import usePendingAction from "@/hooks/usePendingAction";
 import Link from "next/link";
 import useSWR from "swr";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
@@ -16,7 +18,8 @@ export default function AccountNavigation({ onNavigate }: { onNavigate?: () => v
   const logoutLabel = en ? "Exit" : "Keluar";
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [busy, setBusy] = useState(false);
+  const { pending, start, finish } = usePendingAction<"logout">();
+  const busy = pending !== null;
   const [error, setError] = useState("");
   const { data, mutate } = useSWR(COACH_SESSION_KEY, fetchWebSession, { refreshInterval: 240000, revalidateOnFocus: true });
   useEffect(() => {
@@ -31,8 +34,7 @@ export default function AccountNavigation({ onNavigate }: { onNavigate?: () => v
   }
 
   async function logout() {
-    if (busy) return;
-    setBusy(true);
+    if (!start("logout")) return;
     setError("");
     try {
       const response = await fetch("/api/auth/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
@@ -45,7 +47,7 @@ export default function AccountNavigation({ onNavigate }: { onNavigate?: () => v
     } catch {
       setError(en ? "Could not sign out. Please try again." : "Belum dapat keluar. Silakan coba lagi.");
     } finally {
-      setBusy(false);
+      finish();
     }
   }
   return (
@@ -94,14 +96,14 @@ export default function AccountNavigation({ onNavigate }: { onNavigate?: () => v
               >
                 {en ? "No" : "Tidak"}
               </button>
-              <button
-                type="button"
-                disabled={busy}
+              <PendingButton
                 className={`${styles.navAuthLink} ${styles.navRegister}`}
                 onClick={logout}
+                pending={busy}
+                pendingLabel={en ? "Signing out…" : "Sedang keluar…"}
               >
-                {busy ? (en ? "Signing out…" : "Sedang keluar…") : (en ? "Yes, sign out" : "Ya, keluar")}
-              </button>
+                {en ? "Yes, sign out" : "Ya, keluar"}
+              </PendingButton>
             </div>
           </dialog>
         </>

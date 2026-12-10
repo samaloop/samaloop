@@ -1,8 +1,10 @@
 "use client";
 
+import PendingButton from "@/components/PendingButton";
+import usePendingAction from "@/hooks/usePendingAction";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FiArrowLeft, FiCheckCircle, FiEye, FiEyeOff, FiLock, FiMail } from "react-icons/fi";
 import { useLocale } from "@/context/LocaleContext";
@@ -18,7 +20,9 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeReturnPath(params.get("next"), `${prefix}/search`);
-  const [busy, setBusy] = useState(false);
+  const { pending, start, finish } = usePendingAction<"submit" | "resend-code" | "resend-email">();
+  const [redirecting, startRedirect] = useTransition();
+  const busy = pending !== null || redirecting;
   const [error, setError] = useState("");
   useEffect(() => { if (error) document.getElementById("auth-error")?.focus(); }, [error]);
   const [success, setSuccess] = useState(false);
@@ -88,46 +92,53 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
       setError(text("Tunggu satu menit sebelum meminta kode baru.", "Wait one minute before requesting another code."));
       return;
     }
-    setBusy(true); setError("");
+    if (!start(codeRequested ? "resend-code" : "submit")) return;
+    setError("");
     try {
       await request("register-coach", { action: "send-code", email: address });
       setEmail(address.trim().toLowerCase());
       setCodeRequested(true);
       setCooldown(Date.now() + 60_000);
     } catch (err) { setError(err instanceof Error ? err.message : errorMessage("unknown")); }
-    finally { setBusy(false); }
+    finally { finish(); }
   };
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy) return;
     const form = new FormData(event.currentTarget);
     const address = String(form.get("email") || email);
     if (coachRegistration && !codeRequested) {
       await sendCoachCode(address);
       return;
     }
-    setError(""); setBusy(true);
     const password = String(form.get("password") || "");
     const confirmation = String(form.get("confirmPassword") || "");
     if (createsPassword && password !== confirmation) {
-      setError(text("Konfirmasi kata sandi tidak cocok.", "Your passwords do not match.")); setBusy(false); return;
+      setError(text("Konfirmasi kata sandi tidak cocok.", "Your passwords do not match.")); return;
     }
+    if (!start("submit")) return;
+    setError("");
     try {
       const payload = coachRegistration
         ? { action: "register", email: address, code: String(form.get("code") || "").trim(), password, confirmPassword: confirmation }
         : { email: address, password, confirmPassword: confirmation, fullName: form.get("fullName"), acceptTerms: form.get("terms") === "on", acknowledgePrivacy: form.get("privacy") === "on", adultConfirmed: form.get("adult") === "on" };
       const result = await request(mode, payload);
-      if (login) { window.dispatchEvent(new Event("samaloop-auth-change")); router.replace(result.next); router.refresh(); }
+      if (login) {
+        window.dispatchEvent(new Event("samaloop-auth-change"));
+        startRedirect(() => { router.replace(result.next); router.refresh(); });
+      }
       else { setSuccess(true); if (resetting) { window.dispatchEvent(new Event("samaloop-auth-change")); router.refresh(); } }
     } catch (err) { setError(err instanceof Error ? err.message : errorMessage("unknown")); }
-    finally { setBusy(false); }
+    finally { finish(); }
   };
   const resend = async () => {
     if (Date.now() < cooldown) { setError(text("Tunggu satu menit sebelum meminta email baru.", "Please wait one minute before requesting another email.")); return; }
     if (!email) { setError(text("Masukkan alamat email Anda terlebih dahulu.", "Please enter your email address first.")); return; }
-    setBusy(true); setError("");
+    if (busy || !start("resend-email")) return;
+    setError("");
     try { await request("resend", { email }); setCooldown(Date.now() + 60000); setResent(true); }
     catch (err) { setError(err instanceof Error ? err.message : errorMessage("unknown")); }
-    finally { setBusy(false); }
+    finally { finish(); }
   };
   const link = (path: string) => `${prefix}/${path}?next=${encodeURIComponent(next)}`;
   const localeLink = `${en ? "" : "/en"}/${mode}?next=${encodeURIComponent(next)}`;
@@ -141,7 +152,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
           {resetting ? <FiCheckCircle size={44} aria-hidden="true" /> : <FiMail size={44} aria-hidden="true" />}
           <h1>{coachRegistration ? text("Akun Coach Siap", "Coach Account Ready") : resetting ? text("Kata Sandi Diperbarui", "Password Updated") : text("Periksa Email Anda", "Check Your Email")}</h1>
           <p>{coachRegistration ? text("Masuk dengan email dan kata sandi Anda.", "Sign in with your email and password.") : resetting ? text("Silakan masuk kembali dengan kata sandi baru Anda.", "Please sign in again with your new password.") : recovery ? text("Jika email tersebut terdaftar, Anda akan menerima tautan untuk mengatur ulang kata sandi. Periksa juga folder spam.", "If an account exists for that email, you’ll receive a password reset link. Please check your spam folder too.") : text("Jika pendaftaran dapat diproses, email konfirmasi akan dikirim ke alamat Anda. Buka tautan di email untuk mengaktifkan akun. Periksa juga folder spam.", "If registration can be completed, a confirmation email will arrive shortly. Open the link to activate your account. Please check your spam folder too.")}</p>
-          {registration && <button type="button" className={styles.secondary} disabled={busy} onClick={resend}>{text("Kirim Ulang Email Konfirmasi", "Resend Confirmation Email")}</button>}
+          {registration && <PendingButton className={styles.secondary} disabled={busy} onClick={resend} pending={pending === "resend-email"} pendingLabel={text("Mengirim email…", "Sending email…")}>{text("Kirim Ulang Email Konfirmasi", "Resend Confirmation Email")}</PendingButton>}
           <Link className={styles.primaryLink} href={link(coachRegistration ? "coach-login" : "login")}>{text("Kembali ke Halaman Masuk", "Return to Sign In")}</Link>
         </div> : <>
           <header className={styles.heading}><h1>{headings[mode]}</h1><p>{subtitles[mode]}</p></header>
@@ -154,7 +165,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
               <label htmlFor="coach-code">{text("Kode verifikasi", "Verification code")}<input id="coach-code" name="code" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" maxLength={6} /></label>
               <div className={styles.forgot}>
                 <button className={styles.secondary} type="button" disabled={busy} onClick={() => { setCodeRequested(false); setError(""); }}>{text("Ubah email", "Change email")}</button>
-                <button className={styles.secondary} type="button" disabled={busy} onClick={() => void sendCoachCode(email)}>{text("Kirim ulang kode", "Resend code")}</button>
+                <PendingButton className={styles.secondary} disabled={busy} onClick={() => void sendCoachCode(email)} pending={pending === "resend-code"} pendingLabel={text("Mengirim kode…", "Sending code…")}>{text("Kirim ulang kode", "Resend code")}</PendingButton>
               </div>
             </>}
             {passwordField && <label htmlFor="password">{text("Kata sandi", "Password")}<div className={styles.password}><input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete={login ? "current-password" : "new-password"} required minLength={login || coachRegistration ? undefined : PASSWORD_MIN_LENGTH} maxLength={128} aria-describedby={login ? undefined : "password-hint"} /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? text("Sembunyikan kata sandi", "Hide password") : text("Tampilkan kata sandi", "Show password")} aria-pressed={showPassword}>{showPassword ? <FiEyeOff /> : <FiEye />}</button></div></label>}
@@ -177,9 +188,9 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
               <label><input type="checkbox" name="adult" required /><span>{text("Saya berusia 18 tahun atau lebih.", "I am at least 18 years old.")}</span></label>
             </div>}
             {error && <p id="auth-error" tabIndex={-1} className={styles.error} role="alert">{error}</p>}
-            <button className={styles.primary} disabled={busy} type="submit">{busy ? text("Memproses…", "Please wait…") : coachRegistration ? (codeRequested ? text("Aktifkan Akun Coach", "Activate Coach Account") : text("Kirim Kode Verifikasi", "Send Verification Code")) : registration ? text("Buat Akun", "Create Account") : recovery ? text("Kirim Tautan Pengaturan Ulang", "Send Reset Link") : resetting ? text("Simpan Kata Sandi Baru", "Save New Password") : text("Masuk", "Sign In")}</button>
+            <PendingButton className={styles.primary} disabled={busy} type="submit" pending={pending === "submit" || redirecting} pendingLabel={login ? text("Sedang masuk…", "Signing in…") : text("Memproses…", "Please wait…")}>{coachRegistration ? (codeRequested ? text("Aktifkan Akun Coach", "Activate Coach Account") : text("Kirim Kode Verifikasi", "Send Verification Code")) : registration ? text("Buat Akun", "Create Account") : recovery ? text("Kirim Tautan Pengaturan Ulang", "Send Reset Link") : resetting ? text("Simpan Kata Sandi Baru", "Save New Password") : text("Masuk", "Sign In")}</PendingButton>
           </form>
-          {(login && (needsConfirmation || params.get("notice") === "link_expired")) && <button className={styles.secondary} onClick={resend} disabled={busy}>{text("Kirim Ulang Email Konfirmasi", "Resend Confirmation Email")}</button>}
+          {(login && (needsConfirmation || params.get("notice") === "link_expired")) && <PendingButton className={styles.secondary} disabled={busy} onClick={resend} pending={pending === "resend-email"} pendingLabel={text("Mengirim email…", "Sending email…")}>{text("Kirim Ulang Email Konfirmasi", "Resend Confirmation Email")}</PendingButton>}
           {mode === "login" && <Link className={styles.outlineLink} href={link("coach-login")}>Login as a coach</Link>}
           {!coachLogin && !coachRegistration && <p className={styles.switch}>{login ? text("Belum memiliki akun?", "New to Samaloop?") : registration ? text("Sudah memiliki akun?", "Already have an account?") : ""} <Link href={link(login ? "register" : "login")}>{login ? text("Daftar sekarang", "Create an account") : text("Masuk", "Sign in")}</Link></p>}
           {(coachLogin || coachRegistration) && <p className={styles.switch}><Link href={link(coachLogin ? "login" : "coach-login")}>{coachLogin ? text("Kembali ke login pengguna", "Back to member sign in") : text("Sudah punya akun coach? Masuk", "Already have a coach account? Sign in")}</Link></p>}

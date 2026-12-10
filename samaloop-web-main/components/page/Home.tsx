@@ -1,5 +1,6 @@
 "use client";
 
+import RetryButton from "@/components/RetryButton";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -135,9 +136,7 @@ export default function Home({ locale = "id" }: { locale?: "id" | "en" }) {
             {error ? (
               <>
                 <p>{en ? "Coach profiles could not be loaded." : "Profil coach belum bisa dimuat."}</p>
-                <button type="button" onClick={() => void mutate().catch(() => {})}>
-                  {en ? "Try again" : "Coba lagi"}
-                </button>
+                <RetryButton retry={mutate} en={en} />
               </>
             ) : (
               <p>{data?.data.length === 0

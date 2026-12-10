@@ -1,7 +1,8 @@
 "use client";
+import PendingButton from "@/components/PendingButton";
 import Image from "next/image";
 import { FiSearch, FiMenu } from "react-icons/fi";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLocale } from "@/context/LocaleContext";
 import { t } from "@/helper/helper";
@@ -15,6 +16,7 @@ const Header = () => {
   const { locale } = useLocale();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const [searching, startSearch] = useTransition();
   const pathname = usePathname();
   const toggleRef: any = useRef<HTMLInputElement>();
   const navbarCollapseRef: any = useRef<HTMLInputElement>();
@@ -87,17 +89,10 @@ const Header = () => {
   const searchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const queryParams = {
-      keyword: keyword,
-    };
-
-    const searchParams = new URLSearchParams(queryParams).toString();
-
-    if (locale === "en") {
-      router.push(`/en/search?${searchParams}`);
-    } else {
-      router.push(`/search?${searchParams}`);
-    }
+    if (searching) return;
+    const params = new URLSearchParams({ keyword });
+    const prefix = locale === "en" ? "/en" : "";
+    startSearch(() => router.push(`${prefix}/search?${params}`));
   };
 
   const languageSwitcher = async (value: string) => {
@@ -236,9 +231,15 @@ const Header = () => {
                   placeholder={t("Search", locale)}
                   aria-label="Search"
                 />
-                <button className="btn" type="submit">
-                  <FiSearch />
-                </button>
+                <PendingButton
+                  className="btn"
+                  type="submit"
+                  pending={searching}
+                  aria-label={searching ? (locale === "en" ? "Searching…" : "Mencari…") : String(t("Search", locale))}
+                  pendingLabel=""
+                >
+                  <FiSearch aria-hidden="true" />
+                </PendingButton>
               </form>
               {languageSwitcherUI}
               <AccountNavigation onNavigate={handleToggle} />

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import PendingButton from "@/components/PendingButton";
+import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { FiSearch } from "react-icons/fi";
 import useSWR from "swr";
@@ -13,6 +14,7 @@ import styles from "./FormSearch.module.css";
 export default function FormSearch() {
   const { locale } = useLocale();
   const router = useRouter();
+  const [searching, startSearch] = useTransition();
   const [keyword, setKeyword] = useState("");
   const { data } = useSWR<{ data: { data: { id: string; en: string } }[] }>(
     "/api/info?id=Search",
@@ -23,8 +25,9 @@ export default function FormSearch() {
 
   function searchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (searching) return;
     const params = new URLSearchParams({ keyword });
-    router.push(`${locale === "en" ? "/en" : ""}/search?${params}`);
+    startSearch(() => router.push(`${locale === "en" ? "/en" : ""}/search?${params}`));
   }
 
   return (
@@ -47,7 +50,7 @@ export default function FormSearch() {
             placeholder={t("Find Your Preferred Coach", locale)}
           />
         </div>
-        <button type="submit">{t("Search", locale)}</button>
+        <PendingButton type="submit" pending={searching} pendingLabel={locale === "en" ? "Searching…" : "Mencari…"}>{t("Search", locale)}</PendingButton>
       </form>
     </section>
   );

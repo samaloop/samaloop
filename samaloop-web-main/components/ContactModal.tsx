@@ -1,4 +1,6 @@
 "use client";
+import PendingButton from "@/components/PendingButton";
+import usePendingAction from "@/hooks/usePendingAction";
 import React, { useState } from 'react';
 import { t } from "@/helper/helper"; 
 
@@ -11,14 +13,14 @@ interface FormData {
 interface ContactModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (data: FormData) => void;
+  onSubmit: (data: FormData) => Promise<void>;
   coachName?: string;
   locale?: string;
 }
 
 export default function ContactModal({ isOpen, onClose, onSubmit, coachName, locale = "id" }: ContactModalProps) {
   const [formData, setFormData] = useState<FormData>({ name: "", email: "", phone: "" });
-  const [isLoading, setIsLoading] = useState(false);
+  const { pending, start, finish } = usePendingAction<"submit">();
 
   if (!isOpen) return null;
 
@@ -35,11 +37,13 @@ export default function ContactModal({ isOpen, onClose, onSubmit, coachName, loc
       return alert(locale === 'en' ? "Please fill in your Name and Email." : "Mohon isi Nama dan Email Anda.");
     }
 
-    setIsLoading(true);
-    await new Promise((r) => setTimeout(r, 500)); 
-    onSubmit(formData);
-    setIsLoading(false);
-    setFormData({ name: "", email: "", phone: "" });
+    if (!start("submit")) return;
+    try {
+      await onSubmit(formData);
+      setFormData({ name: "", email: "", phone: "" });
+    } finally {
+      finish();
+    }
   };
 
   return (
@@ -114,7 +118,7 @@ export default function ContactModal({ isOpen, onClose, onSubmit, coachName, loc
                   {locale === 'en' ? 'Interested in ' : 'Tertarik dengan '} 
                   <span className="samaloop-highlight">{coachName}</span>?
               </h5>
-              <button type="button" className="btn-close" onClick={onClose} aria-label="Close"></button>
+              <button type="button" className="btn-close" disabled={pending !== null} onClick={onClose} aria-label="Close"></button>
             </div>
 
             {/* Body */}
@@ -174,9 +178,9 @@ export default function ContactModal({ isOpen, onClose, onSubmit, coachName, loc
                 </div>
 
                 <div className="d-grid gap-2 mb-2">
-                  <button type="submit" className="btn btn-primary btn-samaloop-primary" disabled={isLoading}>
-                    {isLoading ? 'Loading...' : (locale === 'en' ? 'View Full Profile' : 'Lihat Profil Lengkap')}
-                  </button>
+                  <PendingButton type="submit" className="btn btn-primary btn-samaloop-primary" pending={pending !== null} pendingLabel={locale === "en" ? "Opening profile…" : "Membuka profil…"}>
+                    {locale === "en" ? "View Full Profile" : "Lihat Profil Lengkap"}
+                  </PendingButton>
                 </div>
               </form>
             </div>

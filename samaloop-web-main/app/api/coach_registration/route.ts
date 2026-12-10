@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
     try {
       const xendit = new Xendit({ secretKey: process.env.XENDIT_SECRET_KEY! });
       const invoice = await xendit.Invoice.createInvoice({ data: {
-        externalId: registration.id, amount: fee, payerEmail: registration.email,
+        externalId: `SMLP-${registration.id}`, amount: fee, payerEmail: registration.email,
         description: `Sesi Konsultasi Coaching Samaloop — ${registration.name}`,
         customer: { givenNames: registration.name, mobileNumber: registration.phone_number },
       } });

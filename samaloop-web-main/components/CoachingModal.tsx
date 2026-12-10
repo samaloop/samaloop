@@ -1,4 +1,6 @@
 "use client";
+import PendingButton, { LoadingSpinner } from "@/components/PendingButton";
+import usePendingAction from "@/hooks/usePendingAction";
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { IoCheckmarkCircle, IoCardOutline } from "react-icons/io5"; // Tambah icon kartu
@@ -15,7 +17,9 @@ type CouponQuote = {
 };
 
 const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
-  const [loading, setLoading] = useState(false);
+  const { pending, start, finish } = usePendingAction<"booking" | "coupon">();
+  const loading = pending === "booking";
+  const checkingCoupon = pending === "coupon";
   const [isSuccess, setIsSuccess] = useState(false);
   const [paymentUrl, setPaymentUrl] = useState<string | null>(null); // State untuk simpan link Xendit
 
@@ -25,7 +29,6 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
   const [couponCode, setCouponCode] = useState("");
   const [couponQuote, setCouponQuote] = useState<(CouponQuote & { requestId: string; coachId: string }) | null>(null);
   const [couponError, setCouponError] = useState("");
-  const [checkingCoupon, setCheckingCoupon] = useState(false);
   const paymentWindowRef = useRef<Window | null>(null);
   const router = useRouter();
   const prefix = locale === "en" ? "/en" : "";
@@ -143,13 +146,14 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
   if (!isOpen) return null;
 
   const applyCoupon = async () => {
-    setCouponError("");
-    setCouponQuote(null);
+    if (pending || appliedCoupon) return;
     if (!/^[A-Z0-9_-]{3,40}$/.test(couponCode.trim().toUpperCase())) {
       setCouponError(couponMessages.COUPON_INVALID);
       return;
     }
-    setCheckingCoupon(true);
+    if (!start("coupon")) return;
+    setCouponError("");
+    setCouponQuote(null);
     try {
       const { data } = await axios.post<CouponQuote>("/api/coach_registration", {
         action: "quote", coach_id: coach.id, couponCode,
@@ -160,20 +164,17 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
       if (code === "AUTH_REQUIRED") router.push(`${prefix}/login?next=${encodeURIComponent(returnPath)}`);
       else setCouponError(couponMessages[code] || text("Kupon belum bisa diperiksa. Coba lagi.", "Could not check the coupon. Try again."));
     } finally {
-      setCheckingCoupon(false);
+      finish();
     }
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (loading || checkingCoupon) return;
+    if (pending || !canSubmit || paymentStep !== "FORM" || paymentConfirmed) return;
     if (couponCode.trim() && !appliedCoupon) {
       setCouponError(text("Klik Pakai Kupon atau kosongkan kolom untuk lanjut.", "Apply the coupon or clear the field to continue."));
       return;
     }
-    setLoading(true);
-    setSubmitError("");
-
     const formData = new FormData(e.currentTarget);
     const focusAreas = formData.getAll("focus_areas");
 
@@ -205,8 +206,10 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
 
     if (!focusAreas.length) {
       setSubmitError(locale === "en" ? "Select at least one focus area." : "Pilih setidaknya satu area fokus.");
-      setLoading(false); return;
+      return;
     }
+    if (!start("booking")) return;
+    setSubmitError("");
     try {
       const res = await axios.post('/api/coach_registration', payload);
       if (res.data.complimentary) {
@@ -230,7 +233,7 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
       else if (code === "PAYMENT_SETUP_PENDING") setSubmitError(text("Tautan pembayaran sedang disiapkan. Coba lagi sebentar lagi atau cek Riwayat Booking.", "Your payment link is being prepared. Try again shortly or check Booking History."));
       else setSubmitError(code === "PAYMENT_SETUP_FAILED" ? (locale === "en" ? "Your booking is saved, but payment setup failed. Open Booking History and contact admin before booking again." : "Booking tersimpan, tetapi tautan pembayaran belum tersedia. Buka Riwayat Booking dan hubungi admin sebelum membuat booking baru.") : (locale === "en" ? "Could not process your booking. Please check your details and try again." : "Booking belum dapat diproses. Periksa data Anda dan coba lagi."));
     } finally {
-      setLoading(false);
+      finish();
     }
   };
 
@@ -240,8 +243,8 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
   return (
 
     <div ref={modalRef} role="dialog" aria-modal="true" aria-labelledby="booking-modal-title" className="modal show d-block" style={{ backgroundColor: 'rgba(0,0,0,0.7)', zIndex: 9999, backdropFilter: 'blur(4px)' }}>
-      <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div className="modal-content border-0 shadow-lg" style={{ borderRadius: '15px' }}>
+      <div className="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" style={{width: "calc(100% - 2rem)" , maxWidth: "960px" ,  marginInline: "auto" }}>
+        <div className="modal-content border-0 shadow-lg" style={{ borderRadius: '15px'}}>
           <div className="modal-header bg-light p-4">
             <h4 id="booking-modal-title" className="fw-bold mb-0" style={{ color: '#ff7403' }}>{locale === "en" ? "Book a Coaching Session" : "Booking Sesi Coaching"}</h4>
             <button type="button" aria-label={locale === "en" ? "Close" : "Tutup"} className="btn-close" onClick={onClose}></button>
@@ -352,8 +355,8 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
                       checked={agreed.ethics}
                       onChange={(e) => setAgreed({ ...agreed, ethics: e.target.checked })}
                     />
-                    <label className="form-check-label small" htmlFor="ethic">
-                      {t("I understand that this is a consutation session *", locale)}
+                    <label className="form-check-label small" htmlFor="ethic" style={{ fontSize: "13px" }}>
+                      {t("I understand that this is an introductory session and a discussion to prepare session, not a coaching session. *", locale)}
                     </label>
                   </div>
                   <div className="form-check mb-2">
@@ -364,8 +367,8 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
                       checked={agreed.consistency}
                       onChange={(e) => setAgreed({ ...agreed, consistency: e.target.checked })}
                     />
-                    <label className="form-check-label small" htmlFor="consist">
-                      {t("I am willing to follow the sessions consistently *", locale)}
+                    <label className="form-check-label small" htmlFor="ethic" style={{ fontSize: "13px" }}>
+                      {t("I am willing to attend the sessions consistently and am committed to doing so *", locale)}
                     </label>
                   </div>
                   <div className="form-check mb-3">
@@ -376,7 +379,7 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
                       checked={agreed.terms}
                       onChange={(e) => setAgreed({ ...agreed, terms: e.target.checked })}
                     />
-                    <label className="form-check-label small" htmlFor="terms">
+                    <label className="form-check-label small" htmlFor="ethic" style={{ fontSize: "13px" }}>
                       {t("I agree to the applicable terms and conditions *", locale)}
                     </label>
                   </div>
@@ -419,9 +422,9 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
                           }
                         }}
                       />
-                      <button type="button" className="btn btn-outline-secondary" disabled={checkingCoupon || loading || !!appliedCoupon} onClick={applyCoupon}>
-                        {checkingCoupon ? text("Memeriksa…", "Checking…") : text("Pakai Kupon", "Apply Coupon")}
-                      </button>
+                      <PendingButton className="btn btn-outline-secondary" disabled={loading || !!appliedCoupon} onClick={applyCoupon} pending={checkingCoupon} pendingLabel={text("Memeriksa…", "Checking…")}>
+                        {text("Pakai Kupon", "Apply Coupon")}
+                      </PendingButton>
                     </div>
                     {couponError && <p className="text-danger small mt-2 mb-0" role="alert">{couponError}</p>}
                     {appliedCoupon && (
@@ -447,17 +450,15 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
                 </div>
 
                 <div className="col-12 mt-4 text-end">
-                  <button
+                  <PendingButton
                     type="submit"
-                    disabled={loading || checkingCoupon || !canSubmit}
+                    disabled={checkingCoupon || !canSubmit}
                     className="btn btn-primary px-5 py-2"
+                    pending={loading}
+                    pendingLabel={text("Memproses booking…", "Processing booking…")}
                   >
-                    {loading ? (
-                      <span className="spinner-border spinner-border-sm me-2"></span>
-                    ) : (
-                      appliedCoupon?.finalAmount === 0 ? text("Konfirmasi Booking", "Confirm Booking") : t("Submit Application", locale)
-                    )}
-                  </button>
+                    {appliedCoupon?.finalAmount === 0 ? text("Konfirmasi Booking", "Confirm Booking") : t("Submit Application", locale)}
+                  </PendingButton>
                   {!canSubmit && <p className="text-danger small mt-2 text-end">{locale === "en" ? "Accept the agreements above to continue." : "Setujui pernyataan di atas untuk melanjutkan."}</p>}
                 </div>
               </form>
@@ -497,7 +498,7 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
             {paymentStep === "XENDIT_PENDING" && !paymentConfirmed && (
               <div className="text-center py-5">
                 <IoCardOutline size={80} color="#0055A5" className="mb-3 animate__animated animate__pulse animate__infinite" />
-                <h4 className="fw-bold">Menunggu Pembayaran Otomatis</h4>
+                <h4 className="fw-bold" role="status"><LoadingSpinner /> {text("Menunggu Pembayaran Otomatis", "Waiting for Payment")}</h4>
                 <p>Silakan selesaikan pembayaran pada tab yang baru dibuka.</p>
                 <button
                   type="button"

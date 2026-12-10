@@ -1,4 +1,8 @@
 "use client";
+import PendingButton from "@/components/PendingButton";
+import RetryButton from "@/components/RetryButton";
+import { LoadingSpinner } from "@/components/PendingButton";
+import usePendingAction from "@/hooks/usePendingAction";
 import Link from "next/link";
 import {
   useEffect,
@@ -145,7 +149,7 @@ export default function ProfileDashboard({
     setPhone({ ...phone, number });
   };
   const [savedProfile, setSavedProfile] = useState(initialProfile);
-  const [saving, setSaving] = useState(false);
+  const { pending, start, finish } = usePendingAction<"profile" | "review" | "email">();
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [page, setPage] = useState(0);
@@ -154,7 +158,6 @@ export default function ProfileDashboard({
   const reviewSessionId = reviewing?.sessionId;
   const reviewInputRef = useRef<HTMLTextAreaElement>(null);
   const [newEmail, setNewEmail] = useState("");
-  const [emailBusy, setEmailBusy] = useState(false);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const next = params.has("next")
     ? safeReturnPath(params.get("next"), `${prefix}/search`)
@@ -228,7 +231,7 @@ export default function ProfileDashboard({
   };
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setSaving(true);
+    if (!start("profile")) return;
     setError("");
     setMessage("");
     try {
@@ -248,7 +251,7 @@ export default function ProfileDashboard({
     } catch (err) {
       setError((err as Error).message);
     } finally {
-      setSaving(false);
+      finish();
     }
   };
   const complete = async (
@@ -257,8 +260,7 @@ export default function ProfileDashboard({
   ) => {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
-    if (saving || values.get("confirmed") !== "on") return;
-    setSaving(true);
+    if (values.get("confirmed") !== "on" || !start("review")) return;
     setError("");
     setMessage("");
     try {
@@ -279,12 +281,12 @@ export default function ProfileDashboard({
     } catch (err) {
       setError((err as Error).message);
     } finally {
-      setSaving(false);
+      finish();
     }
   };
   const changeEmail = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setEmailBusy(true);
+    if (!start("email")) return;
     setError("");
     setMessage("");
     try {
@@ -299,7 +301,7 @@ export default function ProfileDashboard({
     } catch (err) {
       setError((err as Error).message);
     } finally {
-      setEmailBusy(false);
+      finish();
     }
   };
   const date = (value: string, withTime = false) => {
@@ -420,11 +422,9 @@ export default function ProfileDashboard({
                     onChange={(event) => setNewEmail(event.target.value)}
                   />
                 </div>
-                <button type="submit" className={styles.outline} disabled={emailBusy}>
-                  {emailBusy
-                    ? text("Mengirim…", "Sending…")
-                    : text("Kirim verifikasi", "Send verification")}
-                </button>
+                <PendingButton type="submit" className={styles.outline} disabled={pending !== null} pending={pending === "email"} pendingLabel={text("Mengirim…", "Sending…")}>
+                  {text("Kirim verifikasi", "Send verification")}
+                </PendingButton>
               </form>
             </details>
             <div className={styles.helpLinks}>
@@ -586,9 +586,9 @@ export default function ProfileDashboard({
             <footer className={styles.profileFooter}>
               <p>{text("* Wajib untuk melanjutkan booking.", "* Required to continue booking.")}</p>
               <div className={styles.actions}>
-                <button type="submit" className={styles.primary} disabled={saving || profileError}>
-                  {saving ? text("Menyimpan…", "Saving…") : text("Simpan perubahan", "Save changes")}
-                </button>
+                <PendingButton type="submit" className={styles.primary} disabled={pending !== null || profileError} pending={pending === "profile"} pendingLabel={text("Menyimpan…", "Saving…")}>
+                  {text("Simpan perubahan", "Save changes")}
+                </PendingButton>
                 {next && missing.length === 0 && (
                   <Link className={styles.outline} href={next}>
                     {text("Lanjutkan booking", "Continue booking")} <FiArrowRight aria-hidden="true" />
@@ -633,7 +633,7 @@ export default function ProfileDashboard({
         </div>
         {isLoading && (
           <p role="status">
-            {text("Memuat riwayat booking…", "Loading your bookings…")}
+            <LoadingSpinner /> {text("Memuat riwayat booking…", "Loading your bookings…")}
           </p>
         )}
         {historyError && (
@@ -644,9 +644,7 @@ export default function ProfileDashboard({
                 "Your bookings could not be loaded.",
               )}
             </p>
-            <button className={styles.outline} onClick={() => mutate()}>
-              {text("Coba Lagi", "Try Again")}
-            </button>
+            <RetryButton className={styles.outline} retry={mutate} en={en} />
           </div>
         )}
         {history?.bookings
@@ -836,13 +834,13 @@ export default function ProfileDashboard({
                         className={styles.outline}
                         type="button"
                         onClick={() => setReviewing(null)}
-                        disabled={saving}
+                        disabled={pending === "review"}
                       >
                         {text("Batal", "Cancel")}
                       </button>
-                      <button type="submit" className={styles.primary} disabled={saving || !reviewing.confirmed}>
-                        {saving ? text("Menyimpan…", "Saving…") : text("Kirim Ulasan", "Submit Review")}
-                      </button>
+                      <PendingButton type="submit" className={styles.primary} disabled={pending !== null || !reviewing.confirmed} pending={pending === "review"} pendingLabel={text("Mengirim ulasan…", "Sending review…")}>
+                        {text("Kirim Ulasan", "Submit Review")}
+                      </PendingButton>
                     </div>
                   </form>
                 )}

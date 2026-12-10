@@ -1,5 +1,7 @@
 "use client";
 
+import PendingButton from "@/components/PendingButton";
+import RetryButton from "@/components/RetryButton";
 import Image from "next/image";
 import { useRef, useEffect, useState, type KeyboardEvent } from "react";
 import useSWR from "swr";
@@ -87,8 +89,8 @@ export default function Coach({ slug }: { slug: string }) {
     else return;
     event.preventDefault(); setTab(next); document.getElementById(`coach-tab-${next}`)?.focus();
   };
+  if (error || data?.error) return <main className={`container ${styles.state}`}><p role="alert">{label("Profil belum dapat dimuat.", "Unable to load this profile.")}</p><RetryButton className={styles.outlineButton} retry={mutate} en={en} /></main>;
   if (isLoading) return <main className={`container ${styles.state}`} aria-busy="true"><div className="spinner-border" role="status"><span className="visually-hidden">{label("Memuat profil…", "Loading profile…")}</span></div></main>;
-  if (error || data?.error) return <main className={`container ${styles.state}`}><p role="alert">{label("Profil belum dapat dimuat.", "Unable to load this profile.")}</p><button className={styles.outlineButton} onClick={() => mutate()}>{label("Coba lagi", "Try again")}</button></main>;
   if (!coach) return <main className={`container ${styles.state}`}>{label("Coach tidak ditemukan.", "Coach not found.")}</main>;
   const credentials = [coach.credential, ...(coach.profile_other_credentials ?? []).map(item => item.credential)].filter((item): item is Credential => Boolean(item)).filter((item, index, list) => list.findIndex(other => (other.name || other.abbreviation || other.logo) === (item.name || item.abbreviation || item.logo)) === index);
   const methods = (coach.profile_methods ?? []).map(item => localized(item.method?.name)).filter(Boolean);
@@ -126,7 +128,7 @@ export default function Coach({ slug }: { slug: string }) {
         <div><dt>{label("Jenis Klien", "Client Types")}</dt><dd>{clients.length ? <ul>{clients.map((name, index) => <li key={`${name}-${index}`}>{name}</li>)}</ul> : unavailable}</dd></div>
         {prices.length > 0 && <div><dt>{label("Biaya coaching", "Coaching fee")}</dt><dd><FiCreditCard aria-hidden="true" /><span>{prices.join(" · ")}</span></dd></div>}
       </dl>
-      {canBook && <button className={styles.bookButton} disabled={checkingBooking} onClick={requestBooking}>{checkingBooking ? label("Memeriksa profil…", "Checking profile…") : label("Jadwalkan Sesi Pertemuan", "Schedule a Session")}</button>}
+      {canBook && <PendingButton className={styles.bookButton} pending={checkingBooking} pendingLabel={label("Memeriksa profil…", "Checking profile…")} onClick={requestBooking}>{label("Jadwalkan Sesi Pertemuan", "Schedule a Session")}</PendingButton>}
       {bookingError && <p role="alert">{bookingError}</p>}
       {!!socials.length && <div className={styles.socialSection}><h2 className={styles.smallTitle}>{label("Sosial Media Coach", "Coach Social Media")}</h2><div className={styles.socials}>{socials.map(({ key, label: title, Icon }) => <a key={key} href={safeUrl(coach.contact?.[key])!} target="_blank" rel="noopener noreferrer" aria-label={title}><Icon size={26} /></a>)}</div></div>}
       <div className={styles.help}><h2 className={styles.smallTitle}>{label("Ada pertanyaan atau kendala? Hubungi kami", "Questions or need help? Contact us")}</h2><a className={styles.outlineButton} href="https://wa.me/6285770916736?text=Halo%20Admin%20Samaloop,%0ASaya%20mau%20bertanya%20tentang%20layanan%20coaching." target="_blank" rel="noopener noreferrer">Admin Samaloop</a></div>
