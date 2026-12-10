@@ -64,6 +64,11 @@ export async function POST(req: NextRequest) {
     const externalId = payload.external_id || body.external_id;
     const invoiceId = payload.id || body.id;
 
+    // Xendit's dashboard "Test and save" sends a sample invoice with fixed IDs.
+    if (invoiceId === '579c8d61f23fa4ca35e52da4' && externalId === 'invoice_123124123') {
+      return NextResponse.json({ received: true, ignored: 'dashboard_test_invoice' });
+    }
+
     if (typeof externalId === 'string' && externalId.startsWith('reg-')) {
       if (typeof invoiceId !== 'string' || !invoiceId || !status) {
         return NextResponse.json({ message: 'Invalid APAC invoice callback' }, { status: 400 });
