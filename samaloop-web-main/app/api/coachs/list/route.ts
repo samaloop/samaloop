@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
 import { cookies } from 'next/headers';
 import { isMissingCampaignColumn } from '@/lib/coach/model';
+import { isCompanyBlocked } from '@/lib/company/blocked';
 
 export async function GET(req: NextRequest) {
     const cookieStore = cookies();
@@ -62,6 +63,9 @@ export async function GET(req: NextRequest) {
     //  Company Affiliation Handling
     // ===============================
     const companySlug = req.nextUrl.searchParams.get('company');
+    if (isCompanyBlocked(companySlug)) {
+        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
     let company = ',company(id,slug,name,logo,button_text,button_link)';
     if (companySlug) {
         company = ',company!inner(id,slug,name,logo,button_text,button_link)';

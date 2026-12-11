@@ -12,7 +12,7 @@ export async function POST(req: Request) {
         Authorization: `Bearer ${accessToken}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
+      body: JSON.stringify({.
         intent: "CAPTURE",
         purchase_units: [{ amount: { currency_code: "USD", value: amount } }],
       }),
