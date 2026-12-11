@@ -1,4 +1,6 @@
 "use client";
+import PendingButton from "@/components/PendingButton";
+import usePendingAction from "@/hooks/usePendingAction";
 import { t, generateSlug } from "@/helper/helper";
 import { useLocale } from "@/context/LocaleContext";
 import useSWR from "swr";
@@ -16,6 +18,7 @@ import Swal from "sweetalert2";
 
 export default function CoachForm() {
   const { locale } = useLocale();
+  const { pending, start, finish } = usePendingAction<"crop" | "submit">();
   const supabase = createClientComponentClient();
   const fetcher = async (url: any) =>
     await axios.get(url).then((res) => res.data);
@@ -298,7 +301,7 @@ export default function CoachForm() {
   }, []);
 
   const saveCroppedImage = useCallback(async () => {
-    if (imageSrc && croppedArea) {
+    if (imageSrc && croppedArea && start("crop")) {
       try {
         const croppedImg = await getCroppedImg(imageSrc, croppedArea);
         setCroppedImage(croppedImg);
@@ -307,9 +310,11 @@ export default function CoachForm() {
         }
       } catch (e) {
         console.error("Failed to crop image", e);
+      } finally {
+        finish();
       }
     }
-  }, [imageSrc, croppedArea]);
+  }, [imageSrc, croppedArea, start, finish]);
 
   const handlePhotoChange = (e: any) => {
     const reader = new FileReader();
@@ -343,19 +348,9 @@ export default function CoachForm() {
   };
 
   const formSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!start("submit")) return;
     try {
-      e.preventDefault();
-
-      Swal.fire({
-        title: "Please Wait",
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        allowEnterKey: false,
-        didOpen: () => {
-          Swal.showLoading();
-        },
-      });
-
       let slug: any = generateSlug(name);
 
       const slugLatest: any = await supabase
@@ -491,7 +486,12 @@ export default function CoachForm() {
       });
     } catch (e) {
       console.log(e);
-      Swal.close();
+      Swal.fire({
+        icon: "error",
+        text: locale === "en" ? "Could not submit coach information. Please try again." : "Informasi coach belum bisa dikirim. Silakan coba lagi.",
+      });
+    } finally {
+      finish();
     }
   };
 
@@ -525,9 +525,9 @@ export default function CoachForm() {
                 />
               </div>
               <div className="text-center mt-4">
-                <button onClick={saveCroppedImage} className="btn btn-profile">
+                <PendingButton onClick={saveCroppedImage} className="btn btn-profile" disabled={pending !== null} pending={pending === "crop"} pendingLabel={locale === "en" ? "Saving photo…" : "Menyimpan foto…"}>
                   {t("Save", locale)}
-                </button>
+                </PendingButton>
               </div>
             </div>
           </div>
@@ -970,9 +970,9 @@ export default function CoachForm() {
             </div>
           </div>
         </div>
-        <button type="submit" className="btn btn-submit btn-profile mb-5">
+        <PendingButton type="submit" className="btn btn-submit btn-profile mb-5" disabled={pending !== null} pending={pending === "submit"} pendingLabel={locale === "en" ? "Submitting…" : "Mengirim…"}>
           {t("Submit", locale)}
-        </button>
+        </PendingButton>
       </form>
     </div>
   );

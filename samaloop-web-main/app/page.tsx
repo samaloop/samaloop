@@ -3,17 +3,13 @@ import HomeComponent from "@/components/page/Home";
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: 'Samaloop',
-    description: 'Samaloop',
+    title: 'Samaloop | Temukan Coach Profesional',
+    description: 'Temukan coach profesional dari Loop Institute of Coaching untuk mengembangkan kekuatan Anda dan mencapai tujuan pribadi serta profesional.',
     keywords: 'Samaloop, Beranda',
     robots: {
       index: true,
       follow: true,
       nocache: true,
-      googleBot: {
-        index: true,
-        follow: false
-      },
     },
   }
 }

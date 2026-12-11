@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
 import { cookies } from 'next/headers';
+import { isMissingCampaignColumn } from '@/lib/coach/model';
 
 export async function GET(req: NextRequest) {
     const cookieStore = cookies();
@@ -69,10 +70,7 @@ export async function GET(req: NextRequest) {
     // ===============================
     //  Base Query
     // ===============================
-    let query = supabase
-        .from('profiles')
-        .select(
-            `
+    const profileColumns = `
       id,
       slug,
       name,
@@ -91,9 +89,10 @@ export async function GET(req: NextRequest) {
       ${specialities}
       ${year}
       ${company}
-    `,
-            { count: 'exact' }
-        )
+    `;
+    let query = supabase
+        .from('profiles')
+        .select(`campaign_active,${profileColumns}`, { count: 'exact' })
         .eq('status', 'active');
 
     if (companySlug) {
@@ -255,7 +254,6 @@ export async function GET(req: NextRequest) {
     // Cek apakah parameter random diaktifkan (misal dari Homepage)
     const isRandom = req.nextUrl.searchParams.get('random') === 'true';
 
-    let finalData, finalCount, finalError;
     let usedPage = parseInt(page);
 
     if (isRandom) {
@@ -278,21 +276,19 @@ export async function GET(req: NextRequest) {
             (randomPage * limit) - 1,
         ];
 
-        const { data, count, error } = await query.range(randomRange[0], randomRange[1]);
-        
-        finalData = data;
-        finalCount = count;
-        finalError = error;
+        query = query.range(randomRange[0], randomRange[1]);
     } else {
         // 2. KALO HALAMAN SEARCH: Jangan diacak (urut berdasarkan nama)
-        const { data, count, error } = await query
+        query = query
             .order('name', { ascending: true })
             .range(range[0], range[1]);
-        
-        finalData = data;
-        finalCount = count;
-        finalError = error;
     }
+
+    // Keep the directory available while the campaign column is being rolled out.
+    const result = await query;
+    const { data: finalData, count: finalCount, error: finalError } = isMissingCampaignColumn(result.error)
+        ? await query.select(profileColumns)
+        : result;
 
     if (finalError) {
         console.error('Supabase error:', finalError);

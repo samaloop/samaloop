@@ -4,6 +4,7 @@ import LocalizedLink from "@/components/LocalizedLink";
 import { useLocale } from "@/context/LocaleContext";
 import { v4 as uuidv4 } from "uuid";
 import { t } from "@/helper/helper";
+import CoachCampaignTag from "@/components/CoachCampaignTag";
 
 // Kartu coach untuk halaman company (/search/company/[slug]).
 // Sengaja dipisah dari components/CardCoach.tsx karena tampilannya memang
@@ -63,6 +64,8 @@ const CardCoachCompany = ({ coach }: any) => {
         {coach.name}
         {coach.credential?.abbreviation ? ", " + coach.credential.abbreviation : ""}
       </div>
+
+      {coach.campaign_active === true && <div className="mb-2"><CoachCampaignTag locale={locale} /></div>}
 
       <div className="text-muted mb-3" style={{ fontSize: "14px" }}>
         {coach.credential?.name && <div>{coach.credential.name}</div>}

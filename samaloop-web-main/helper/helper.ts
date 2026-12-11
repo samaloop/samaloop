@@ -437,13 +437,13 @@ export function t(key: string, locale: string) {
             en: 'Commitment & Ethics',
             id: 'Komitmen & Etika'
         },
-        'I understand that this is a consutation session *': {
-            en: 'I understand that this is a consultation session *',
-            id: 'Saya memahami bahwa ini adalah sesi konsultasi *'
+        'I understand that this is an introductory session and a discussion to prepare session, not a coaching session. *': {
+            en: 'I understand that this is an introductory session and a discussion to prepare session, not a coaching session. *',
+            id: 'Saya memahami bahwa ini adalah sesi perkenalan dan diskusi untuk mempersiapkan sesi, bukan sesi coaching. *'
         },
-        'I am willing to follow the sessions consistently *': {
-            en: 'I am willing to follow the sessions consistently *',
-            id: 'Saya bersedia mengikuti sesi secara konsisten *'
+        'I am willing to attend the sessions consistently and am committed to doing so *': {
+            en: 'I am willing to attend the sessions consistently and am committed to doing so *',
+            id: 'Saya bersedia mengikuti sesi secara konsisten dan komitmen untuk melakukannya *'
         },
         'I agree to the applicable terms and conditions *': {
             en: 'I agree to the applicable terms and conditions *',

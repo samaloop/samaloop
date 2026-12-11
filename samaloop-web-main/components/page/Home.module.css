@@ -1,0 +1,257 @@
+.home {
+  --home-accent-border: #f4c6a9;
+  --home-width: var(--site-content-width);
+  color: var(--site-ink);
+  background: #fff;
+  font-family: "Montserrat", system-ui, sans-serif;
+}
+
+.home :is(a, button):focus-visible {
+  outline: 2px solid var(--site-accent);
+  outline-offset: 3px;
+}
+
+.home :global(#form-search) {
+  position: static;
+  scroll-margin-top: 6rem;
+}
+
+.campaign,
+.coaches {
+  width: var(--home-width);
+  margin-inline: auto;
+}
+
+.campaign {
+  margin-top: clamp(1.5rem, 4vw, 3rem);
+}
+
+.campaignLink {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: clamp(2.25rem, 4.4vw, 4rem) 1.25rem;
+  border: 1px solid #f4dbc9;
+  border-radius: 1.5rem;
+  background: radial-gradient(ellipse at 50% 0%, #fffdf9 20%, transparent 74%), #fff0e2;
+  box-shadow: 0 0.75rem 1.75rem -1.25rem #9e4b1c55;
+  color: var(--site-ink);
+  text-align: center;
+  text-decoration: none;
+}
+
+.campaignLink::before,
+.campaignLink::after {
+  position: absolute;
+  z-index: -1;
+  width: clamp(10rem, 26vw, 22rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(from 35deg, #ffcc91, #f06c22 36%, #e86925 58%, #f79857 73%, #ffd9ac);
+  mask-image: radial-gradient(closest-side, transparent 72%, #000 73%, #000 99%, transparent 100%);
+  pointer-events: none;
+  content: "";
+}
+
+.campaignLink::before {
+  bottom: -56%;
+  left: -11%;
+}
+
+.campaignLink::after {
+  top: -59%;
+  right: -10%;
+}
+
+.campaignCopy {
+  max-width: 38rem;
+}
+
+.campaignLabel {
+  display: inline-block;
+  margin: 0 0 0.875rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid #f5d2ba;
+  border-radius: 1rem;
+  background: #fffbf7;
+  color: var(--site-accent);
+  font-size: 0.75rem;
+  font-weight: 750;
+}
+
+.campaignCopy h2 {
+  margin: 0;
+  font-size: clamp(1.625rem, 4vw, 3rem);
+  font-weight: 750;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.campaignCopy h2 span {
+  display: block;
+  color: var(--site-accent);
+}
+
+.campaignTerms {
+  margin: 0.875rem 0 0;
+  color: var(--site-muted);
+  font-size: 0.8125rem;
+}
+
+.campaignAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  margin-top: 1.25rem;
+  padding: 0.625rem 1rem;
+  border-radius: var(--site-action-radius);
+  background: var(--site-action-fill);
+  color: var(--site-action-ink);
+  font-size: 0.875rem;
+  font-weight: 750;
+  transition: background-color 160ms ease;
+}
+
+.campaignLink:is(:hover, :focus-visible) .campaignAction {
+  background: var(--site-action-fill-hover);
+}
+
+.viewAll {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--site-accent);
+  font-size: 0.875rem;
+  font-weight: 750;
+}
+
+.viewAll:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.coaches {
+  margin-block: clamp(2.75rem, 6vw, 5rem);
+}
+
+.coachHeader,
+.coachActions,
+.arrows {
+  display: flex;
+  align-items: center;
+}
+
+.coachHeader {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  margin-bottom: 0.875rem;
+}
+
+.coachHeader h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 3.3vw, 2.375rem);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+}
+
+.coachActions {
+  flex-wrap: wrap;
+  gap: 0 0.875rem;
+}
+
+.viewAll {
+  min-height: 2.75rem;
+  text-decoration: none;
+}
+
+.arrows {
+  gap: 0.375rem;
+}
+
+.arrows button,
+.coachStatus button {
+  min-height: 2.75rem;
+  border: 1px solid var(--site-border);
+  border-radius: 0.75rem;
+  background: #fff;
+  color: var(--site-accent);
+}
+
+.arrows button {
+  display: grid;
+  width: 2.75rem;
+  place-items: center;
+}
+
+.arrows button:hover:not(:disabled),
+.coachStatus button:hover {
+  border-color: var(--home-accent-border);
+  background: var(--site-tint);
+}
+
+.arrows button:disabled {
+  opacity: 0.45;
+}
+
+.arrows :global(.swiper-button-lock) {
+  display: none;
+}
+
+.carousel:global(.swiper) {
+  z-index: 0;
+  margin-inline: -0.25rem;
+  padding: 0.375rem 0.25rem 0.5rem !important;
+}
+
+.coachStatus {
+  padding: 1.5rem;
+  border: 1px solid var(--site-border);
+  border-radius: 1rem;
+  color: var(--site-muted);
+  text-align: center;
+}
+
+.coachStatus p {
+  margin: 0;
+}
+
+.coachStatus button {
+  margin-top: 0.75rem;
+  padding-inline: 1rem;
+  font-weight: 700;
+}
+
+@media (max-width: 767px) {
+  .campaignLink::before,
+  .campaignLink::after {
+    width: clamp(8rem, 25vw, 10rem);
+    opacity: 0.5;
+  }
+
+  .campaignLink::before {
+    bottom: -5rem;
+    left: -5rem;
+  }
+
+  .campaignLink::after {
+    top: -5rem;
+    right: -5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(html):has(.home) {
+    scroll-behavior: auto;
+  }
+
+  .home *,
+  .home *::before,
+  .home *::after {
+    transition-duration: 0s !important;
+  }
+}

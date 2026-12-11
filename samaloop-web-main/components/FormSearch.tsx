@@ -1,80 +1,57 @@
 "use client";
-import { BiSearchAlt } from "react-icons/bi";
+
+import PendingButton from "@/components/PendingButton";
+import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { useLocale } from "@/context/LocaleContext";
-import { t } from "@/helper/helper";
+import { FiSearch } from "react-icons/fi";
 import useSWR from "swr";
 import axios from "axios";
-import { useState } from "react";
 
-const FormSearch = () => {
-  const fetcher = async (url: any) =>
-    await axios.get(url).then((res) => res.data);
-  const info = useSWR("/api/info?id=Search", fetcher);
+import { useLocale } from "@/context/LocaleContext";
+import { t } from "@/helper/helper";
+import styles from "./FormSearch.module.css";
 
+export default function FormSearch() {
   const { locale } = useLocale();
   const router = useRouter();
+  const [searching, startSearch] = useTransition();
+  const [keyword, setKeyword] = useState("");
+  const { data } = useSWR<{ data: { data: { id: string; en: string } }[] }>(
+    "/api/info?id=Search",
+    async (url: string) => (await axios.get(url)).data
+  );
+  const searchCopy = data?.data?.[0]?.data;
+  const description = locale === "en" ? searchCopy?.en : searchCopy?.id;
 
-  const [keyword, setKeyword]: any = useState("");
-  const handleChangeKeyword = (e: any) => {
-    setKeyword(e.target.value);
-  };
-
-  const searchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-
-    const queryParams = {
-      keyword: keyword,
-    };
-
-    const searchParams = new URLSearchParams(queryParams).toString();
-
-    if (locale === "en") {
-      router.push(`/en/search?${searchParams}`);
-    } else {
-      router.push(`/search?${searchParams}`);
-    }
-  };
+  function searchSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (searching) return;
+    const params = new URLSearchParams({ keyword });
+    startSearch(() => router.push(`${locale === "en" ? "/en" : ""}/search?${params}`));
+  }
 
   return (
-    <div className="container">
-      <div className="card card-search">
-        <div className="card-body">
-          <div className="card-search-inner">
-            <div className="title text-center mt-2 mb-2">
-              {t("Find a Coach", locale)}
-            </div>
-            <div className="subtitle text-center mb-4">
-              {info.data !== undefined ? (
-                <>
-                  {locale === "en"
-                    ? info.data.data[0].data.en
-                    : info.data.data[0].data.id}
-                </>
-              ) : (
-                "-"
-              )}
-            </div>
-            <form
-              onSubmit={searchSubmit}
-              className="d-flex form-search mb-4"
-              role="search"
-            >
-              <input
-                defaultValue={keyword}
-                onChange={handleChangeKeyword}
-                className="form-control"
-                placeholder={t("Find Your Preferred Coach", locale)}
-                aria-label="Search"
-              />
-              <button className="btn" type="submit">
-                <BiSearchAlt />
-              </button>
-            </form>
-          </div>
-        </div>
+    <section id="form-search" className={styles.search} aria-labelledby="search-title">
+      <div>
+        <h2 id="search-title">{t("Find a Coach", locale)}</h2>
+        {description && <p>{description}</p>}
       </div>
-    </div>
+      <form onSubmit={searchSubmit} role="search" aria-labelledby="search-title" className={styles.form}>
+        <label htmlFor="home-coach-keyword" className="visually-hidden">
+          {t("Find Your Preferred Coach", locale)}
+        </label>
+        <div className={styles.input}>
+          <FiSearch aria-hidden="true" />
+          <input
+            id="home-coach-keyword"
+            type="search"
+            value={keyword}
+            onChange={(event) => setKeyword(event.target.value)}
+            placeholder={t("Find Your Preferred Coach", locale)}
+          />
+        </div>
+        <PendingButton type="submit" pending={searching} pendingLabel={locale === "en" ? "Searching…" : "Mencari…"}>{t("Search", locale)}</PendingButton>
+      </form>
+    </section>
   );
-};
-export default FormSearch;
+}

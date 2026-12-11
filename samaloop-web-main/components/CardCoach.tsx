@@ -7,10 +7,36 @@ import LocalizedLink from "@/components/LocalizedLink";
 import { useLocale } from "@/context/LocaleContext";
 import { v4 as uuidv4 } from "uuid";
 import { t } from "@/helper/helper";
+import CoachCampaignTag from "@/components/CoachCampaignTag";
+import type { LocalizedText } from "@/lib/coach/model";
 
-// Tambahkan prop onProfileClick di sini
-const CardCoach = ({ coach, onProfileClick }: any) => {
+type Category = { name?: LocalizedText | null } | null;
+
+export type DirectoryCoach = {
+  id: string;
+  slug: string;
+  name: string;
+  campaign_active?: boolean;
+  photo?: string | null;
+  year?: Category;
+  hour?: Category;
+  client?: Category;
+  company?: { slug?: string | null } | null;
+  profile_methods?: { method?: Category }[] | null;
+  profile_client_types?: { client_type?: Category }[] | null;
+  profile_specialities?: { speciality?: Category }[] | null;
+};
+
+type CardCoachProps = {
+  coach: DirectoryCoach;
+  onProfileClick?: () => void;
+};
+
+const CardCoach = ({ coach, onProfileClick }: CardCoachProps) => {
   const { locale } = useLocale();
+  const href = coach.company?.slug ? `/search/company/${coach.company.slug}/${coach.slug}` : `/coach/${coach.slug}`;
+
+  const specialityCount = coach.profile_specialities?.length ?? 0;
 
   return (
     <div className="card card-coach h-100">
@@ -24,7 +50,7 @@ const CardCoach = ({ coach, onProfileClick }: any) => {
             <div className="col-4 pe-0">
               <div className="avatar">
                 <div className="ratio ratio-1x1">
-                  <Image
+                  {coach.photo && <Image
                     className="rounded-circle"
                     priority
                     src={coach.photo}
@@ -34,12 +60,13 @@ const CardCoach = ({ coach, onProfileClick }: any) => {
                     style={{
                       objectFit: "cover",
                     }}
-                  />
+                  />}
                 </div>
               </div>
             </div>
             <div className="col-8 ps-0">
               <div className="name">{coach.name}</div>
+              {coach.campaign_active === true && <CoachCampaignTag locale={locale} />}
             </div>
           </div>
         </div>
@@ -97,8 +124,8 @@ const CardCoach = ({ coach, onProfileClick }: any) => {
                     </span>
                   )
               )}
-              {(coach.profile_specialities ?? []).length > 3 ? (
-                <div>+ {coach.profile_specialities.length - 3} lainnya</div>
+              {specialityCount > 3 ? (
+                <div>+ {specialityCount - 3} lainnya</div>
               ) : (
                 <div>&nbsp;</div>
               )}
@@ -113,9 +140,9 @@ const CardCoach = ({ coach, onProfileClick }: any) => {
                     </span>
                   )
               )}
-              {(coach.profile_specialities ?? []).length > 3 ? (
+              {specialityCount > 3 ? (
                 <div>
-                  + {coach.profile_specialities.length - 3}{" "}
+                  + {specialityCount - 3}{" "}
                   {t("Others", locale)}
                 </div>
               ) : (
@@ -125,34 +152,21 @@ const CardCoach = ({ coach, onProfileClick }: any) => {
           )}
         </div>
 
-        {/* --- UPDATE DI SINI --- */}
         <div className="text-center btn-profile-container">
           {onProfileClick ? (
-            // Jika ada prop onProfileClick (dari halaman Search), gunakan div biasa
-            <div 
-                className="btn btn-profile" 
-                onClick={onProfileClick}
-                style={{ cursor: 'pointer' }} 
+            <button
+              type="button"
+              className="btn btn-profile"
+              onClick={onProfileClick}
             >
                 {t("View Profile", locale)}
-            </div>
+            </button>
           ) : (
-            // Jika TIDAK ada (halaman lain), gunakan Link seperti semula.
-            // Coach yang terafiliasi company diarahkan ke halaman detail
-            // company-nya sendiri, bukan /coach/[slug] publik.
-            <LocalizedLink
-              href={
-                coach.company?.slug
-                  ? "/search/company/" + coach.company.slug + "/" + coach.slug
-                  : "/coach/" + coach.slug
-              }
-            >
+            <LocalizedLink href={href}>
               <div className="btn btn-profile">{t("View Profile", locale)}</div>
             </LocalizedLink>
           )}
         </div>
-        {/* --- END UPDATE --- */}
-        
       </div>
     </div>
   );
