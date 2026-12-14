@@ -23,6 +23,8 @@ Supabase SSR manages PKCE, signed access tokens, refresh tokens, rotation, and c
 
 State-changing auth endpoints require JSON and an exact same-origin Origin header. Return paths are restricted to local application paths. Supabase supplies Auth rate limiting; configure CAPTCHA and additional edge rate limits for the deployment's traffic profile. No marketing subscription is created.
 
+For production behind a reverse proxy, set `AUTH_SITE_ORIGIN=https://samaloop.com` on the web service at runtime. Auth uses this public origin to validate browser requests and build callback URLs and redirects. Use the public origin for each deployment. Local development can leave the variable unset to use the request URL.
+
 The new auth flow uses `@supabase/ssr`. Existing browser Supabase clients used by other features do not receive the HttpOnly auth session; do not use them to authorize public-account actions. Route such actions through a verified server endpoint instead.
 
 ## Supabase dashboard configuration

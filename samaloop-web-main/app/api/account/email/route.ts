@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { createAuthClient } from "@/lib/auth/server";
 import { findCoachProfileId } from "@/lib/coach/server";
-import { privateJson, validMutation } from "@/lib/auth/request";
+import { authOrigin, privateJson, validMutation } from "@/lib/auth/request";
 export async function POST(request: NextRequest) {
   if (!validMutation(request)) return privateJson({ error: "INVALID_ORIGIN" }, 403);
   const supabase = createAuthClient();
@@ -11,7 +11,7 @@ export async function POST(request: NextRequest) {
     const { email, locale } = await request.json();
     if (typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return privateJson({ error: "INVALID_EMAIL" }, 400);
     const prefix = locale === "en" ? "/en" : "";
-    const callback = new URL("/auth/callback", request.url);
+    const callback = new URL("/auth/callback", authOrigin(request));
     const profileId = await findCoachProfileId(supabase);
     callback.searchParams.set("next", `${prefix}/${profileId ? "coach-account" : "account"}`);
     callback.searchParams.set("locale", locale === "en" ? "en" : "id");

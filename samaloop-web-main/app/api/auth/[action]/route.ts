@@ -3,6 +3,7 @@ import { createAuthClient } from "@/lib/auth/server";
 import { handleCoachRegistration } from "@/lib/coach/register";
 import { coachIdentity, findCoachProfileId, loadCoachName } from "@/lib/coach/server";
 import { PASSWORD_MIN_LENGTH, POLICY_VERSION, safeReturnPath } from "@/lib/auth/config";
+import { authOrigin } from "@/lib/auth/request";
 
 export const dynamic = "force-dynamic";
 const reply = (body: object, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -37,7 +38,8 @@ export async function POST(request: NextRequest, { params }: { params: { action:
   if (params.action === "register-coach") return handleCoachRegistration(request);
 
   // Cookie-authenticated mutations require an exact same-origin browser request.
-  if (request.headers.get("origin") !== request.nextUrl.origin) return reply({ error: "invalid_origin" }, 403);
+  const origin = authOrigin(request);
+  if (request.headers.get("origin") !== origin) return reply({ error: "invalid_origin" }, 403);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return reply({ error: "invalid_request" }, 415);
   if (Number(request.headers.get("content-length") || 0) > 8192) return reply({ error: "invalid_request" }, 413);
   try {
@@ -48,7 +50,7 @@ export async function POST(request: NextRequest, { params }: { params: { action:
     const prefix = en ? "/en" : "";
     const next = safeReturnPath(body.next, `${prefix}/search`);
     const supabase = createAuthClient();
-    const callback = new URL("/auth/callback", request.url);
+    const callback = new URL("/auth/callback", origin);
     callback.searchParams.set("locale", en ? "en" : "id");
     callback.searchParams.set("next", next);
     const authError = (error: { status?: number; code?: string }) => reply({ error: error.status === 429 ? "rate_limit" : "auth_failed" }, error.status === 429 ? 429 : 400);
