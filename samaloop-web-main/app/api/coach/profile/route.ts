@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/auth/admin";
-import { privateJson } from "@/lib/auth/request";
+import { authOrigin, privateJson } from "@/lib/auth/request";
 import { parseCoachChanges } from "@/lib/coach/changes";
 import { coachIdentity } from "@/lib/coach/server";
 
@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 const maxPhotoSize = 4 * 1024 * 1024;
 
 export async function PATCH(request: NextRequest) {
-  if (request.headers.get("origin") !== request.nextUrl.origin) return privateJson({ error: "INVALID_ORIGIN" }, 403);
+  if (request.headers.get("origin") !== authOrigin(request)) return privateJson({ error: "INVALID_ORIGIN" }, 403);
   const contentType = request.headers.get("content-type");
   if (!contentType?.startsWith("multipart/form-data;")) return privateJson({ error: "INVALID_REQUEST" }, 415);
   const maxBodySize = maxPhotoSize + 128 * 1024;
