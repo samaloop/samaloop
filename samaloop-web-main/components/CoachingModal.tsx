@@ -29,6 +29,7 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
   const [couponCode, setCouponCode] = useState("");
   const [couponQuote, setCouponQuote] = useState<(CouponQuote & { requestId: string; coachId: string }) | null>(null);
   const [couponError, setCouponError] = useState("");
+  const bookingRequests = useRef(new Map<string, string>());
   const paymentWindowRef = useRef<Window | null>(null);
   const router = useRouter();
   const prefix = locale === "en" ? "/en" : "";
@@ -199,7 +200,7 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
       consistency_agreement: agreed.consistency,
       terms_conditions: agreed.terms,
       ...(appliedCoupon && {
-        couponCode, requestId: appliedCoupon.requestId,
+        couponCode,
         originalAmount: appliedCoupon.originalAmount, finalAmount: appliedCoupon.finalAmount,
       }),
     };
@@ -209,20 +210,27 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
       return;
     }
     if (!start("booking")) return;
+    let requestId = appliedCoupon?.requestId ?? bookingRequests.current.get(coach.id);
+    if (!requestId) {
+      requestId = crypto.randomUUID();
+      bookingRequests.current.set(coach.id, requestId);
+    }
     setSubmitError("");
     try {
-      const res = await axios.post('/api/coach_registration', payload);
+      const res = await axios.post('/api/coach_registration', { ...payload, requestId }, { timeout: 25_000 });
       if (res.data.complimentary) {
         setComplimentary(true);
         setPaymentConfirmed(true);
       } else if (res.data.paymentUrl) {
+        if (!appliedCoupon) bookingRequests.current.delete(coach.id);
         setRegistrationId(res.data.id);
         setPaymentUrl(res.data.paymentUrl); // URL Xendit sudah siap di background
         setPaymentStep("CHOOSE"); // <--- PINDAH KE PILIHAN PEMBAYARAN
         setIsSuccess(true);
       }
     } catch (err) {
-      const code = axios.isAxiosError(err) ? err.response?.data?.error : "BOOKING_FAILED";
+      const response = axios.isAxiosError(err) ? err.response : undefined;
+      const code = response?.data?.error;
       if (code === "AUTH_REQUIRED") router.push(`${prefix}/login?next=${encodeURIComponent(returnPath)}`);
       else if (code === "COACH_CANNOT_BOOK") setSubmitError(locale === "en" ? "Coach accounts cannot book sessions." : "Akun coach tidak bisa melakukan booking.");
       else if (code === "PROFILE_INCOMPLETE") router.push(`${prefix}/account?next=${encodeURIComponent(returnPath)}`);
@@ -231,7 +239,9 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
         setCouponError(couponMessages[code]);
       }
       else if (code === "PAYMENT_SETUP_PENDING") setSubmitError(text("Tautan pembayaran sedang disiapkan. Coba lagi sebentar lagi atau cek Riwayat Booking.", "Your payment link is being prepared. Try again shortly or check Booking History."));
-      else setSubmitError(code === "PAYMENT_SETUP_FAILED" ? (locale === "en" ? "Your booking is saved, but payment setup failed. Open Booking History and contact admin before booking again." : "Booking tersimpan, tetapi tautan pembayaran belum tersedia. Buka Riwayat Booking dan hubungi admin sebelum membuat booking baru.") : (locale === "en" ? "Could not process your booking. Please check your details and try again." : "Booking belum dapat diproses. Periksa data Anda dan coba lagi."));
+      else if (code === "PAYMENT_SETUP_FAILED") setSubmitError(text("Booking tersimpan, tetapi tautan pembayaran belum tersedia. Buka Riwayat Booking dan hubungi admin sebelum membuat booking baru.", "Your booking is saved, but payment setup failed. Open Booking History and contact admin before booking again."));
+      else if (!response || response.status >= 500) setSubmitError(text("Server belum bisa mengonfirmasi booking. Cek Riwayat Booking atau coba kirim ulang dari formulir ini.", "The server could not confirm your booking. Check Booking History or retry from this form."));
+      else setSubmitError(text("Booking belum dapat diproses. Periksa data Anda dan coba lagi.", "Could not process your booking. Please check your details and try again."));
     } finally {
       finish();
     }
