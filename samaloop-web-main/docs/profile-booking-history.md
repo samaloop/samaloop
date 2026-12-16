@@ -67,3 +67,19 @@ Terapkan migration `202612040001_booking_coupons.sql` sebelum deploy web. Migrat
 - Isi `coach_id` untuk membatasi kupon ke satu coach, atau biarkan kosong untuk semua coach. Isi `max_uses` untuk batas total. `max_uses_per_account` default ke satu. Set `active` ke `false` selama menyiapkan campaign.
 - Pemakaian dihitung saat booking tersimpan. Booking berbayar yang belum dilunasi dan booking yang dibatalkan tetap memakai kuota. Harga awal, potongan, harga akhir, dan kode kupon tercatat pada booking.
 - Booking Rp0 dicatat sebagai pembayaran internal `COUPON` sebesar nol dan memakai alur sesi yang sama dengan pembayaran Xendit. Samaloop mengirim konfirmasi booking ke klien dan coach.
+
+### Cakupan coach dan kuota campaign
+
+Terapkan migration `202612160002_coupon_coach_rules.sql` setelah migration kupon dan tag coach. Di tabel `booking_coupons`, pilih nilai `coach_scope` sesuai cakupan kupon.
+
+| Nilai | Coach yang dapat menerima kupon |
+| --- | --- |
+| `all` | Semua coach yang bisa menerima booking |
+| `campaign_participants` | Coach dengan tag Campaign Participant aktif |
+| `non_participants` | Coach tanpa tag Campaign Participant aktif |
+
+Jika `coach_id` diisi, coach tersebut juga harus memenuhi `coach_scope`. Kupon yang sudah ada otomatis mendapat cakupan `all` dan tetap mengikuti pengaturan `coach_id` sebelumnya.
+
+Untuk campaign 27 sesi gratis, buat satu baris di `booking_coupon_campaigns`, isi nama dan `max_uses_per_coach` dengan angka bulat minimal 1. Misalnya, isi 2 untuk maksimal dua klaim per coach. Isi `campaign_id` dengan ID tersebut pada semua 27 kode, lalu atur `discount_percent` ke 100, `max_uses` ke 1, dan `coach_scope` ke `campaign_participants`. Kosongkan `campaign_id` untuk kupon tanpa kuota campaign.
+
+Kuota coach dihitung dari booking yang tersimpan dengan ID campaign yang sama, termasuk pemakaian kode yang berbeda. Booking yang dibatalkan tetap dihitung sesuai aturan pemakaian kupon.

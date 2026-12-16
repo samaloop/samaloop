@@ -5,7 +5,14 @@ import { privateJson, validMutation } from "@/lib/auth/request";
 import { findCoachProfileId } from "@/lib/coach/server";
 import { sendBookingConfirmation } from "@/lib/email/send-booking-confirmation";
 
-const couponErrors = ["COUPON_INVALID", "COUPON_EXHAUSTED", "COUPON_ALREADY_USED", "COUPON_PRICE_CHANGED"];
+const couponErrors = [
+  "COUPON_INVALID",
+  "COUPON_EXHAUSTED",
+  "COUPON_ALREADY_USED",
+  "COUPON_PRICE_CHANGED",
+  "COUPON_COACH_INELIGIBLE",
+  "COUPON_COACH_LIMIT_REACHED",
+];
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export async function POST(request: NextRequest) {

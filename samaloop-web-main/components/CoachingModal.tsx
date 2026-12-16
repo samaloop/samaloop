@@ -104,6 +104,8 @@ const CoachingModal = ({ coach, isOpen, onClose, locale }: any) => {
     COUPON_EXHAUSTED: text("Kuota kupon sudah habis.", "This coupon has reached its usage limit."),
     COUPON_ALREADY_USED: text("Akun ini sudah mencapai batas pemakaian kupon.", "This account has reached its coupon usage limit."),
     COUPON_PRICE_CHANGED: text("Harga berubah. Pakai ulang kupon untuk melihat total terbaru.", "The price changed. Apply the coupon again to see the new total."),
+    COUPON_COACH_INELIGIBLE: text("Kupon ini tidak berlaku untuk coach ini. Pilih coach lain untuk memakai kupon.", "This coupon does not apply to this coach. Choose another coach to use it."),
+    COUPON_COACH_LIMIT_REACHED: text("Kuota campaign untuk coach ini sudah habis. Pilih coach lain untuk memakai kupon.", "This coach has reached the campaign limit. Choose another coach to use your coupon."),
   };
 
 
