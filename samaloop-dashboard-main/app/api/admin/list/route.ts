@@ -1,34 +1,22 @@
-import { createClient } from '@supabase/supabase-js';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from "next/server";
+import { reply, staffClient } from "@/app/api/_lib/dashboard-access";
 
-export const dynamic = 'force-dynamic';
-export const revalidate = 0;
+export const dynamic = "force-dynamic";
 
-export async function GET(
-    req: NextRequest
-) {
-    const supabase = createClient(
-        String(process.env.NEXT_PUBLIC_SUPABASE_URL),
-        String(process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY)
-    );
+export async function GET(request: NextRequest) {
+  const db = await staffClient(true);
+  if (db instanceof Response) return db;
 
-    const limit = 10;
-    let page: any = req.nextUrl.searchParams.get('page');
-    if (page === null) {
-        page = 1;
-    }
-    const range = [
-        (parseInt(page) - 1) * limit,
-        (parseInt(page) * limit) - 1
-    ];
-
-    let query: any = supabase.from('users').select('id,uid,name,email', { count: 'exact' });
-    query = query.order('created_at', { ascending: false });
-    query = query.range(range[0], range[1]);
-
-    const getData: any = await query;
-    getData.pageTotal = Math.ceil(getData.count / limit);
-    getData.limit = limit;
-
-    return NextResponse.json(getData);
+  const limit = 10;
+  const page = Number(request.nextUrl.searchParams.get("page") ?? 1);
+  if (!Number.isSafeInteger(page) || page < 1 || page > Math.floor(Number.MAX_SAFE_INTEGER / limit)) {
+    return reply({ error: "Nomor halaman tidak valid." }, 400);
+  }
+  const first = (page - 1) * limit;
+  const { data, count, error } = await db.from("users").select("id,uid,name,email", { count: "exact" })
+    .eq("role", "admin").not("uid", "is", null)
+    .order("created_at", { ascending: false, nullsFirst: false }).order("id")
+    .range(first, first + limit - 1);
+  if (error) return reply({ error: "Daftar admin belum bisa dimuat." }, 503);
+  return reply({ data, count, pageTotal: Math.ceil((count ?? 0) / limit), limit });
 }

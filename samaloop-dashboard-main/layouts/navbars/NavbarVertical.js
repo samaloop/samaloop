@@ -12,6 +12,7 @@ import {
 import {
 	FiUsers,
 	FiHome,
+	FiTag,
 	FiSettings
 } from "react-icons/fi";
 import {
@@ -280,6 +281,13 @@ const NavbarVertical = (props) => {
 				{
 					id: uuid(),
 					grouptitle: true
+				},
+				{
+					id: uuid(),
+					title: 'Kupon & Campaign',
+					icon: <FiTag />,
+					link: '/user/coupons',
+					activePath: ['/user/coupons']
 				},
 				{
 					id: uuid(),

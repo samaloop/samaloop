@@ -1,5 +1,5 @@
 "use client";
-import { Col, Row, Card, Spinner } from "react-bootstrap";
+import { Alert, Col, Row, Card, Spinner } from "react-bootstrap";
 import { PageHeading } from "widgets";
 import { abbreviateNumber } from "js-abbreviation-number";
 import useSWR from "swr";
@@ -22,6 +22,11 @@ import {
 import { useState, useEffect } from "react";
 import { useBreadcrumb } from "app/context/BreadcrumbContext";
 import { useAuth } from "app/context/AuthContext";
+
+const accountCards = [
+  { title: "Akun Coach", href: "/user/accounts/coaches", count: "coach_accounts", icon: FaUserTie },
+  { title: "User Publik", href: "/user/accounts/public-users", count: "public_users", icon: FiUsers },
+] as const;
 
 export default function User() {
   const fetcher = async (url: any) =>
@@ -48,7 +53,9 @@ export default function User() {
   return (
     <div>
       <PageHeading heading="Dashboard" />
-      {data.data === undefined ? (
+      {data.error ? (
+        <Alert variant="danger">Statistik dashboard belum bisa dimuat.</Alert>
+      ) : data.data === undefined ? (
         <div className="text-center">
           <Spinner animation="border" variant="primary" />
         </div>
@@ -68,7 +75,7 @@ export default function User() {
                   </div>
                   <div>
                     <h1 className="fw-bold">
-                      {abbreviateNumber(data.data.users, 0)}
+                      {data.data.users == null ? "—" : abbreviateNumber(data.data.users, 0)}
                     </h1>
                   </div>
                 </Link>
@@ -140,6 +147,24 @@ export default function User() {
               </Card.Body>
             </Card>
           </Col>
+
+          {accountCards.map(({ title, href, count, icon: Icon }) => (
+            <Col key={count} lg={4} md={6} xs={12} className="mb-5">
+              <Card>
+                <Link href={href} className="card-body d-block text-reset">
+                  <div className="d-flex justify-content-between align-items-center gap-2 mb-3">
+                    <h4 className="mb-0">{title}</h4>
+                    <div className="icon-shape icon-md bg-light-primary text-primary rounded-2">
+                      <Icon aria-hidden="true" />
+                    </div>
+                  </div>
+                  <div className="h1 fw-bold mb-0">
+                    {typeof data.data[count] === "number" ? data.data[count].toLocaleString("id-ID") : "—"}
+                  </div>
+                </Link>
+              </Card>
+            </Col>
+          ))}
 
           <Col lg={12} className="mb-5">
             <hr />

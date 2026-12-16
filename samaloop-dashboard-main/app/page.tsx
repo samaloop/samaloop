@@ -139,40 +139,9 @@ const SignIn = () => {
               <Card.Body className="p-6">
                 {errMsg !== "" && <Alert variant="danger">{errMsg}</Alert>}
                 <div className="mb-4">
-                  {process.env.NEXT_PUBLIC_LOGO_ASSET !== "" && (
-                    <Link href="/">
-                      <Image
-                        priority
-                        src={process.env.NEXT_PUBLIC_LOGO_ASSET as string}
-                        alt="Logo"
-                        width={parseInt(
-                          process.env.NEXT_PUBLIC_LOGO_WIDTH as string
-                        )}
-                        height={parseInt(
-                          process.env.NEXT_PUBLIC_LOGO_HEIGHT as string
-                        )}
-                      />
-                    </Link>
-                  )}
-                  {process.env.NEXT_PUBLIC_LOGO_URL !== "" && (
-                    <Link href="/">
-                      <Image
-                        priority
-                        src={process.env.NEXT_PUBLIC_LOGO_URL as string}
-                        alt="Logo"
-                        width={parseInt(
-                          process.env.NEXT_PUBLIC_LOGO_WIDTH as string
-                        )}
-                        height={parseInt(
-                          process.env.NEXT_PUBLIC_LOGO_HEIGHT as string
-                        )}
-                      />
-                    </Link>
-                  )}
-                  {process.env.NEXT_PUBLIC_LOGO_ASSET === "" &&
-                    process.env.NEXT_PUBLIC_LOGO_URL === "" && (
-                      <h3>{process.env.NEXT_PUBLIC_TITLE}</h3>
-                    )}
+                  <Link href="/" className="d-inline-block mb-2">
+                    <Image src="/images/logo.png" alt="Samaloop" width={180} height={55} priority />
+                  </Link>
                   <p className="mt-2 mb-6">
                     Please enter your user information.
                   </p>

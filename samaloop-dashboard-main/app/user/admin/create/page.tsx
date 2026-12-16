@@ -69,7 +69,7 @@ export default function BusinessTypesCreate({
     } catch (err: any) {
       Swal.fire({
         icon: "error",
-        text: err.response.data.error.code,
+        text: err.response?.data?.error ?? "Akun admin belum bisa dibuat.",
         confirmButtonText: "OK",
         allowOutsideClick: false,
         allowEscapeKey: false,

@@ -1,37 +1,26 @@
-import { createClient } from '@supabase/supabase-js'
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from "next/server";
+import { hasDashboardOrigin, reply, staffClient } from "@/app/api/_lib/dashboard-access";
 
-export const dynamic = 'force-dynamic';
+export async function POST(request: NextRequest) {
+  if (!hasDashboardOrigin(request)) return reply({ error: "Asal permintaan tidak valid." }, 403);
+  const db = await staffClient(true);
+  if (db instanceof Response) return db;
 
-export async function POST(
-    req: NextRequest
-) {
-    const supabase = createClient(
-        String(process.env.NEXT_PUBLIC_SUPABASE_URL),
-        String(process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY)
-    );
-    const body = await req.json();
-    const attributes: any = {
-        email: body.email,
-        password: body.password,
-        email_confirm: true
-    };
+  const body = await request.json().catch(() => null);
+  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  const email = typeof body?.email === "string" ? body.email.trim() : "";
+  const password = body?.password;
+  if (!name || !email || typeof password !== "string" || !password) {
+    return reply({ error: "Isi nama, email, dan kata sandi." }, 400);
+  }
 
-    const createUser: any = await supabase.auth.admin.createUser(
-        attributes
-    );
-
-    if (createUser.error !== null) {
-        return NextResponse.json({ error: createUser.error }, { status:createUser.error.status });
-    } else {
-
-        await supabase.from('users').insert([
-            {
-                uid: createUser.data.user.id,
-                name: body.name,
-                email: body.email
-            }
-        ]);
-        return NextResponse.json({ message: 'Create Admin is Success.' }, { status: 200 });
-    }
+  const { data, error } = await db.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error || !data.user) return reply({ error: error?.message ?? "Akun admin belum bisa dibuat." }, error?.status ?? 503);
+  const { error: profileError } = await db.from("users").insert({ uid: data.user.id, name, email, role: "admin" });
+  if (profileError) {
+    const { error: rollbackError } = await db.auth.admin.deleteUser(data.user.id);
+    if (rollbackError) console.error("Admin account rollback failed", { code: rollbackError.code });
+    return reply({ error: "Role admin belum bisa disimpan. Periksa daftar akun sebelum mencoba lagi." }, 503);
+  }
+  return reply({ message: "Admin berhasil dibuat." });
 }

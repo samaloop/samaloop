@@ -1,7 +1,7 @@
 "use client";
 
 import { PageHeading } from "widgets";
-import { Col, Row, Card, Table, Container, Spinner } from "react-bootstrap";
+import { Alert, Col, Row, Card, Table, Container, Spinner } from "react-bootstrap";
 import { FiEdit2, FiTrash } from "react-icons/fi";
 import Link from "next/link";
 import axios from "axios";
@@ -41,7 +41,7 @@ export default function PlacementList() {
 
   const fetcher = async (url: any) =>
     await axios.get(url).then((res) => res.data);
-  const data = useSWR("/api/admin/list?page=" + page, fetcher);
+  const data = useSWR("/api/admin/list?page=" + page, fetcher, { shouldRetryOnError: false });
 
   const handleDeleteClick = async (value: any) => {
     Swal.fire({
@@ -61,15 +61,17 @@ export default function PlacementList() {
           },
         });
 
-        await axios.post("/api/admin/delete/" + value.id, value);
-
-        const update = await axios.get("/api/admin/list?page=1");
-        mutate("/api/admin/list?page=1", update.data);
-
-        const dashboard = await axios.get("/api/dashboard");
-        mutate("/api/dashboard", dashboard.data);
-
-        Swal.close();
+        try {
+          await axios.post("/api/admin/delete/" + value.id);
+          if (page > 1 && data.data.data.length === 1) setPage(page - 1);
+          await Promise.all([data.mutate(), mutate("/api/dashboard")]);
+          Swal.close();
+        } catch (error) {
+          Swal.fire({
+            icon: "error",
+            text: axios.isAxiosError(error) ? error.response?.data?.error ?? "Akun admin belum bisa dihapus." : "Akun admin belum bisa dihapus.",
+          });
+        }
       }
     });
   };
@@ -85,9 +87,7 @@ export default function PlacementList() {
                 <h5>Total: {data.data !== undefined && data.data.count}</h5>
               </div>
               <div className="text-center text-md-start">
-                <Link href="/user/admin/create" className="btn btn-primary">
-                  Create
-                </Link>
+                {data.data && <Link href="/user/admin/create" className="btn btn-primary">Create</Link>}
               </div>
             </div>
             <Table responsive className="text-nowrap">
@@ -100,7 +100,11 @@ export default function PlacementList() {
                 </tr>
               </thead>
               <tbody>
-                {data.data === undefined ? (
+                {data.error ? (
+                  <tr><td colSpan={4}><Alert variant="danger" className="mb-0">
+                    {data.error.response?.data?.error ?? "Daftar admin belum bisa dimuat."}
+                  </Alert></td></tr>
+                ) : data.data === undefined ? (
                   <tr>
                     <td colSpan={4}>
                       <Container className="text-center">
@@ -108,9 +112,11 @@ export default function PlacementList() {
                       </Container>
                     </td>
                   </tr>
+                ) : data.data.data.length === 0 ? (
+                  <tr><td colSpan={4}>Belum ada akun admin.</td></tr>
                 ) : (
                   data.data.data.map((value: any, index: number) => (
-                    <tr key={"email" + index}>
+                    <tr key={value.id}>
                       <td>{(page - 1) * data.data.limit + index + 1}</td>
                       <td>{value.name}</td>
                       <td>{value.email}</td>

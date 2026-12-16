@@ -50,7 +50,6 @@ export default function BusinessTypesCreate({
   }, [mounted, data]);
 
   type input = {
-    uid: any;
     name: any;
     email: any;
     password: any;
@@ -67,7 +66,6 @@ export default function BusinessTypesCreate({
       },
     });
     try {
-      input.uid = data.data.data[0].uid;
       await axios.post("/api/admin/update/" + params.id, input);
 
       const update = await axios.get("/api/admin/list?page=1");
@@ -82,7 +80,7 @@ export default function BusinessTypesCreate({
     } catch (err: any) {
       Swal.fire({
         icon: "error",
-        text: "",
+        text: err.response?.data?.error ?? "Data admin belum bisa disimpan.",
         confirmButtonText: "OK",
         allowOutsideClick: false,
         allowEscapeKey: false,
@@ -97,7 +95,11 @@ export default function BusinessTypesCreate({
       <Col xs={12} className="mb-6">
         <Card>
           <Card.Body>
-            {data.data === undefined ? (
+            {data.error ? (
+              <div className="alert alert-danger" role="alert">
+                {data.error.response?.data?.error ?? "Data admin belum bisa dimuat."}
+              </div>
+            ) : data.data === undefined ? (
               <Container className="text-center">
                 <Spinner animation="border" variant="primary" />
               </Container>

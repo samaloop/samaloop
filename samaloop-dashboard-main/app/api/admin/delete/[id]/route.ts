@@ -1,21 +1,17 @@
-import { createClient } from '@supabase/supabase-js';
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from "next/server";
+import { hasDashboardOrigin, reply, staffClient } from "@/app/api/_lib/dashboard-access";
 
-export const dynamic = 'force-dynamic';
+export async function POST(request: NextRequest, { params }: { params: { id: string } }) {
+  if (!hasDashboardOrigin(request)) return reply({ error: "Asal permintaan tidak valid." }, 403);
+  const db = await staffClient(true);
+  if (db instanceof Response) return db;
 
-export async function POST(
-    req: NextRequest,
-    { params }: any
-) {
-    const supabase = createClient(
-        String(process.env.NEXT_PUBLIC_SUPABASE_URL),
-        String(process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY)
-    );
+  const { data: admin, error: lookupError } = await db.from("users").select("uid")
+    .eq("id", params.id).eq("role", "admin").maybeSingle();
+  if (lookupError) return reply({ error: "Data admin belum bisa dimuat." }, 503);
+  if (!admin?.uid) return reply({ error: "Akun admin tidak ditemukan." }, 404);
 
-    const body = await req.json();
-
-    await supabase.auth.admin.deleteUser(body.uid);
-    const getData = await supabase.from('users').delete().eq('id', params.id);
-
-    return NextResponse.json(getData);
+  const { error } = await db.auth.admin.deleteUser(admin.uid);
+  if (error) return reply({ error: error.message }, error.status ?? 503);
+  return reply({ message: "Admin berhasil dihapus." });
 }

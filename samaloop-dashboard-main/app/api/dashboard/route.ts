@@ -7,13 +7,17 @@ export const revalidate = 0;
 export async function GET() {
     const supabase = createClient(
         String(process.env.NEXT_PUBLIC_SUPABASE_URL),
-        String(process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY)
+        String(process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY)
     );
 
     try {
         // const profiles: any = await supabase.from('profiles').select('id', { count: 'exact', head: true });
         const profiles: any = await supabase.from('profiles').select('id', { count: 'exact', head: true }).not('created_at','is',null);
-        const users: any = await supabase.from('users').select('id', { count: 'exact', head: true }).not('created_at','is',null);
+        const [users, coachAccounts, publicUsers] = await Promise.all([
+            supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'admin').not('uid', 'is', null),
+            supabase.from('coach_accounts').select('auth_user_id', { count: 'exact', head: true }),
+            supabase.from('user_publik').select('id', { count: 'exact', head: true }),
+        ]);
         const genders: any = await supabase.from('genders').select('id', { count: 'exact', head: true });
         const ages: any = await supabase.from('ages').select('id', { count: 'exact', head: true });
         const credentials: any = await supabase.from('credentials').select('id', { count: 'exact', head: true });
@@ -33,6 +37,8 @@ export async function GET() {
         return NextResponse.json({
             profiles: profiles.count,
             users: users.count,
+            coach_accounts: coachAccounts.count,
+            public_users: publicUsers.count,
             genders: genders.count,
             ages: ages.count,
             credentials: credentials.count,
