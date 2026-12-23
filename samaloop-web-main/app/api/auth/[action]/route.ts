@@ -5,6 +5,8 @@ import { coachIdentity, findCoachProfileId, loadCoachName } from "@/lib/coach/se
 import { PASSWORD_MIN_LENGTH, POLICY_VERSION, safeReturnPath } from "@/lib/auth/config";
 import { authOrigin } from "@/lib/auth/request";
 
+import { checkTurnstile } from "@/lib/auth/turnstile";
+
 export const dynamic = "force-dynamic";
 const reply = (body: object, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 const emailValid = (value: string) => value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
@@ -53,7 +55,11 @@ export async function POST(request: NextRequest, { params }: { params: { action:
     const callback = new URL("/auth/callback", origin);
     callback.searchParams.set("locale", en ? "en" : "id");
     callback.searchParams.set("next", next);
-    const authError = (error: { status?: number; code?: string }) => reply({ error: error.status === 429 ? "rate_limit" : "auth_failed" }, error.status === 429 ? 429 : 400);
+    const protectedActions = ["register", "login", "coach-login", "resend", "forgot-password"];
+    const captcha = protectedActions.includes(params.action) ? await checkTurnstile(body.captchaToken) : { allowed: true };
+    if (!captcha.allowed) return reply({ error: "captcha_failed" }, 400);
+    const { captchaToken } = captcha;
+    const authError = (error: { status?: number; code?: string }) => reply({ error: error.status === 429 ? "rate_limit" : error.code === "captcha_failed" ? "captcha_failed" : "auth_failed" }, error.status === 429 ? 429 : 400);
 
     switch (params.action) {
       case "register": {
@@ -61,6 +67,7 @@ export async function POST(request: NextRequest, { params }: { params: { action:
         if (!emailValid(email) || fullName.length < 2 || fullName.length > 150 || password.length < PASSWORD_MIN_LENGTH || password.length > 128 || password !== body.confirmPassword || body.acceptTerms !== true || body.acknowledgePrivacy !== true || body.adultConfirmed !== true) return reply({ error: "invalid_registration" }, 400);
         const { data, error } = await supabase.auth.signUp({ email, password, options: {
           emailRedirectTo: callback.href,
+          captchaToken,
           data: { account_kind: "public", full_name: fullName, terms_accepted: true, adult_confirmed: true, terms_version: POLICY_VERSION, privacy_notice_version: POLICY_VERSION },
         } });
         if (error) return authError(error);
@@ -74,7 +81,8 @@ export async function POST(request: NextRequest, { params }: { params: { action:
       case "coach-login":
       case "login": {
         if (!emailValid(email) || !password || password.length > 128) return reply({ error: "invalid_login" }, 400);
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        const { data, error } = await supabase.auth.signInWithPassword({ email, password, options: { captchaToken } });
+        if (error?.code === "captcha_failed") return authError(error);
         if (error) return reply({ error: error.status === 429 ? "rate_limit" : error.code === "email_not_confirmed" ? "email_not_confirmed" : "invalid_login" }, error.status === 429 ? 429 : 400);
         if (!data.user.email_confirmed_at) {
           await supabase.auth.signOut({ scope: "local" });
@@ -94,8 +102,8 @@ export async function POST(request: NextRequest, { params }: { params: { action:
       }
       case "resend": {
         if (!emailValid(email)) return reply({ error: "invalid_email" }, 400);
-        const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: callback.href } });
-        if (error?.status === 429) return authError(error);
+        const { error } = await supabase.auth.resend({ type: "signup", email, options: { emailRedirectTo: callback.href, captchaToken } });
+        if (error && (error.status === 429 || error.code === "captcha_failed")) return authError(error);
         // Do not disclose whether this address is registered.
         return reply({ success: true, message: "check_email" });
       }
@@ -103,8 +111,8 @@ export async function POST(request: NextRequest, { params }: { params: { action:
         if (!emailValid(email)) return reply({ error: "invalid_email" }, 400);
         callback.searchParams.set("next", `${prefix}/reset-password`);
         callback.searchParams.set("recovery", "1");
-        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: callback.href });
-        if (error?.status === 429) return authError(error);
+        const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: callback.href, captchaToken });
+        if (error && (error.status === 429 || error.code === "captcha_failed")) return authError(error);
         return reply({ success: true, message: "recovery_sent" });
       }
       case "reset-password": {

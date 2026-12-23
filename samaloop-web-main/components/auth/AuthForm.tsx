@@ -9,6 +9,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FiArrowLeft, FiCheckCircle, FiEye, FiEyeOff, FiLock, FiMail } from "react-icons/fi";
 import { useLocale } from "@/context/LocaleContext";
 import { PASSWORD_MIN_LENGTH, safeReturnPath } from "@/lib/auth/config";
+import Turnstile from "./Turnstile";
 import styles from "./Auth.module.css";
 
 export type AuthMode = "login" | "coach-login" | "register" | "register-coach" | "forgot-password" | "reset-password";
@@ -37,6 +38,13 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
   const coachLogin = mode === "coach-login";
   const coachRegistration = mode === "register-coach";
   const login = mode === "login" || coachLogin;
+  const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaAttempt, setCaptchaAttempt] = useState(0);
+  const captchaRequired = Boolean(siteKey) && !resetting;
+  const waitingForCaptcha = captchaRequired && !captchaToken;
+  const captcha = siteKey && captchaRequired &&
+    <Turnstile key={captchaAttempt} siteKey={siteKey} en={en} onToken={setCaptchaToken} />;
   const createsPassword = registration || resetting || coachRegistration;
   const [codeRequested, setCodeRequested] = useState(false);
   const passwordField = (login || createsPassword) && (!coachRegistration || codeRequested);
@@ -59,6 +67,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
   };
   const errorMessage = (code: string) => {
     switch (code) {
+      case "captcha_failed": return text("Verifikasi keamanan gagal. Selesaikan verifikasi baru dan coba lagi.", "Security verification failed. Complete a new verification and try again.");
       case "invalid_coach_login": return text("Email ini belum terhubung ke profil coach. Hubungi admin Samaloop untuk mendapatkan link registrasi.", "This email isn’t linked to a coach profile yet. Ask Samaloop support for the registration link.");
       case "invalid_email": return text("Masukkan alamat email yang valid.", "Enter a valid email address.");
       case "coach_otp_setup_required": return text("Kode verifikasi belum tersedia. Hubungi admin Samaloop.", "Verification codes are currently unavailable. Contact Samaloop support.");
@@ -79,13 +88,25 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
     }
   };
   const request = async (action: string, body: object) => {
-    const response = await fetch(`/api/auth/${action}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, locale, next }) });
-    const result = await response.json();
-    if (!response.ok) {
-      if (result.error === "email_not_confirmed") setNeedsConfirmation(true);
-      throw new Error(errorMessage(result.error));
+    if (waitingForCaptcha) throw new Error(errorMessage("captcha_failed"));
+    try {
+      const response = await fetch(`/api/auth/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, locale, next, captchaToken }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        if (result.error === "email_not_confirmed") setNeedsConfirmation(true);
+        throw new Error(errorMessage(result.error));
+      }
+      return result;
+    } finally {
+      if (captchaRequired) {
+        setCaptchaToken("");
+        setCaptchaAttempt(attempt => attempt + 1);
+      }
     }
-    return result;
   };
   const sendCoachCode = async (address: string) => {
     if (codeRequested && Date.now() < cooldown) {
@@ -152,7 +173,8 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
           {resetting ? <FiCheckCircle size={44} aria-hidden="true" /> : <FiMail size={44} aria-hidden="true" />}
           <h1>{coachRegistration ? text("Akun Coach Siap", "Coach Account Ready") : resetting ? text("Kata Sandi Diperbarui", "Password Updated") : text("Periksa Email Anda", "Check Your Email")}</h1>
           <p>{coachRegistration ? text("Masuk dengan email dan kata sandi Anda.", "Sign in with your email and password.") : resetting ? text("Silakan masuk kembali dengan kata sandi baru Anda.", "Please sign in again with your new password.") : recovery ? text("Jika email tersebut terdaftar, Anda akan menerima tautan untuk mengatur ulang kata sandi. Periksa juga folder spam.", "If an account exists for that email, you’ll receive a password reset link. Please check your spam folder too.") : text("Jika pendaftaran dapat diproses, email konfirmasi akan dikirim ke alamat Anda. Buka tautan di email untuk mengaktifkan akun. Periksa juga folder spam.", "If registration can be completed, a confirmation email will arrive shortly. Open the link to activate your account. Please check your spam folder too.")}</p>
-          {registration && <PendingButton className={styles.secondary} disabled={busy} onClick={resend} pending={pending === "resend-email"} pendingLabel={text("Mengirim email…", "Sending email…")}>{text("Kirim Ulang Email Konfirmasi", "Resend Confirmation Email")}</PendingButton>}
+          {registration && captcha}
+          {registration && <PendingButton className={styles.secondary} disabled={busy || waitingForCaptcha} onClick={resend} pending={pending === "resend-email"} pendingLabel={text("Mengirim email…", "Sending email…")}>{text("Kirim Ulang Email Konfirmasi", "Resend Confirmation Email")}</PendingButton>}
           <Link className={styles.primaryLink} href={link(coachRegistration ? "coach-login" : "login")}>{text("Kembali ke Halaman Masuk", "Return to Sign In")}</Link>
         </div> : <>
           <header className={styles.heading}><h1>{headings[mode]}</h1><p>{subtitles[mode]}</p></header>
@@ -165,7 +187,7 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
               <label htmlFor="coach-code">{text("Kode verifikasi", "Verification code")}<input id="coach-code" name="code" inputMode="numeric" autoComplete="one-time-code" required pattern="[0-9]{6}" maxLength={6} /></label>
               <div className={styles.forgot}>
                 <button className={styles.secondary} type="button" disabled={busy} onClick={() => { setCodeRequested(false); setError(""); }}>{text("Ubah email", "Change email")}</button>
-                <PendingButton className={styles.secondary} disabled={busy} onClick={() => void sendCoachCode(email)} pending={pending === "resend-code"} pendingLabel={text("Mengirim kode…", "Sending code…")}>{text("Kirim ulang kode", "Resend code")}</PendingButton>
+                <PendingButton className={styles.secondary} disabled={busy || waitingForCaptcha} onClick={() => void sendCoachCode(email)} pending={pending === "resend-code"} pendingLabel={text("Mengirim kode…", "Sending code…")}>{text("Kirim ulang kode", "Resend code")}</PendingButton>
               </div>
             </>}
             {passwordField && <label htmlFor="password">{text("Kata sandi", "Password")}<div className={styles.password}><input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete={login ? "current-password" : "new-password"} required minLength={login || coachRegistration ? undefined : PASSWORD_MIN_LENGTH} maxLength={128} aria-describedby={login ? undefined : "password-hint"} /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? text("Sembunyikan kata sandi", "Hide password") : text("Tampilkan kata sandi", "Show password")} aria-pressed={showPassword}>{showPassword ? <FiEyeOff /> : <FiEye />}</button></div></label>}
@@ -187,10 +209,11 @@ export default function AuthForm({ mode }: { mode: AuthMode }) {
               <label><input type="checkbox" name="privacy" required /><span>{text("Saya telah membaca", "I have read the")} <Link href={`${prefix}/privacy-policy`} target="_blank" rel="noopener noreferrer">{text("Kebijakan Privasi", "Privacy Notice")}</Link> {text("dan pemberitahuan", "and the")} <Link href={`${prefix}/account-policy`} target="_blank" rel="noopener noreferrer">{text("Privasi Akun", "Account Privacy Notice")}</Link>.</span></label>
               <label><input type="checkbox" name="adult" required /><span>{text("Saya berusia 18 tahun atau lebih.", "I am at least 18 years old.")}</span></label>
             </div>}
+            {captcha}
             {error && <p id="auth-error" tabIndex={-1} className={styles.error} role="alert">{error}</p>}
-            <PendingButton className={styles.primary} disabled={busy} type="submit" pending={pending === "submit" || redirecting} pendingLabel={login ? text("Sedang masuk…", "Signing in…") : text("Memproses…", "Please wait…")}>{coachRegistration ? (codeRequested ? text("Aktifkan Akun Coach", "Activate Coach Account") : text("Kirim Kode Verifikasi", "Send Verification Code")) : registration ? text("Buat Akun", "Create Account") : recovery ? text("Kirim Tautan Pengaturan Ulang", "Send Reset Link") : resetting ? text("Simpan Kata Sandi Baru", "Save New Password") : text("Masuk", "Sign In")}</PendingButton>
+            <PendingButton className={styles.primary} disabled={busy || waitingForCaptcha} type="submit" pending={pending === "submit" || redirecting} pendingLabel={login ? text("Sedang masuk…", "Signing in…") : text("Memproses…", "Please wait…")}>{coachRegistration ? (codeRequested ? text("Aktifkan Akun Coach", "Activate Coach Account") : text("Kirim Kode Verifikasi", "Send Verification Code")) : registration ? text("Buat Akun", "Create Account") : recovery ? text("Kirim Tautan Pengaturan Ulang", "Send Reset Link") : resetting ? text("Simpan Kata Sandi Baru", "Save New Password") : text("Masuk", "Sign In")}</PendingButton>
           </form>
-          {(login && (needsConfirmation || params.get("notice") === "link_expired")) && <PendingButton className={styles.secondary} disabled={busy} onClick={resend} pending={pending === "resend-email"} pendingLabel={text("Mengirim email…", "Sending email…")}>{text("Kirim Ulang Email Konfirmasi", "Resend Confirmation Email")}</PendingButton>}
+          {(login && (needsConfirmation || params.get("notice") === "link_expired")) && <PendingButton className={styles.secondary} disabled={busy || waitingForCaptcha} onClick={resend} pending={pending === "resend-email"} pendingLabel={text("Mengirim email…", "Sending email…")}>{text("Kirim Ulang Email Konfirmasi", "Resend Confirmation Email")}</PendingButton>}
           {mode === "login" && <Link className={styles.outlineLink} href={link("coach-login")}>Login as a coach</Link>}
           {!coachLogin && !coachRegistration && <p className={styles.switch}>{login ? text("Belum memiliki akun?", "New to Samaloop?") : registration ? text("Sudah memiliki akun?", "Already have an account?") : ""} <Link href={link(login ? "register" : "login")}>{login ? text("Daftar sekarang", "Create an account") : text("Masuk", "Sign in")}</Link></p>}
           {(coachLogin || coachRegistration) && <p className={styles.switch}><Link href={link(coachLogin ? "login" : "coach-login")}>{coachLogin ? text("Kembali ke login pengguna", "Back to member sign in") : text("Sudah punya akun coach? Masuk", "Already have a coach account? Sign in")}</Link></p>}

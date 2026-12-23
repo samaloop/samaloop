@@ -70,6 +70,10 @@ Terapkan migration `202612040001_booking_coupons.sql` sebelum deploy web. Migrat
 
 ### Cakupan coach dan kuota campaign
 
+Pengaturan harian tersedia di sidebar dashboard **Kupon & Campaign**. Buat campaign dan kuota per coach di tab **Campaign**, lalu gunakan **Tambah kupon** di tab **Kode kupon**. Untuk membuat beberapa kupon dengan pengaturan yang sama, tempel satu kode per baris. Kupon baru dibuat nonaktif kecuali opsi **Aktifkan kupon** dipilih.
+
+Tombol **Hapus** mengarsipkan kupon setelah konfirmasi. Kode berhenti menerima klaim dan hilang dari daftar dashboard. Riwayat booking, kuota yang sudah terpakai, dan reservasi kode tetap tersimpan. Terapkan migration `202612160003_archive_booking_coupons.sql` sebelum deploy dashboard.
+
 Terapkan migration `202612160002_coupon_coach_rules.sql` setelah migration kupon dan tag coach. Di tabel `booking_coupons`, pilih nilai `coach_scope` sesuai cakupan kupon.
 
 | Nilai | Coach yang dapat menerima kupon |

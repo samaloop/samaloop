@@ -6,6 +6,7 @@ import { Resend } from "resend";
 import { createAdminClient } from "@/lib/auth/admin";
 import { PASSWORD_MIN_LENGTH } from "@/lib/auth/config";
 import { privateJson, validMutation } from "@/lib/auth/request";
+import { checkTurnstile } from "@/lib/auth/turnstile";
 import { validCoachEmail } from "@/lib/coach/model";
 import { coachVerificationEmail } from "@/lib/email/coach-verification";
 
@@ -24,9 +25,12 @@ export async function handleCoachRegistration(request: NextRequest) {
   if (Number(request.headers.get("content-length") || 0) > 8192) return privateJson({ error: "invalid_request" }, 413);
 
   try {
-    const { action, email, code, password, confirmPassword, locale } = await request.json();
+    const { action, email, code, password, confirmPassword, locale, captchaToken } = await request.json();
     const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
     if (!validCoachEmail(normalizedEmail)) return privateJson({ error: "invalid_email" }, 400);
+
+    const captcha = await checkTurnstile(captchaToken, action === "send-code" ? false : undefined);
+    if (!captcha.allowed) return privateJson({ error: "captcha_failed" }, 400);
 
     const secret = process.env.COACH_OTP_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY;
     if (!secret) return privateJson({ error: "auth_failed" }, 503);
@@ -99,7 +103,8 @@ export async function handleCoachRegistration(request: NextRequest) {
     const auth = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const existing = await auth.auth.signInWithPassword({ email: normalizedEmail, password });
+    const existing = await auth.auth.signInWithPassword({ email: normalizedEmail, password, options: { captchaToken: captcha.captchaToken } });
+    if (existing.error?.code === "captcha_failed") return privateJson({ error: "captcha_failed" }, 400);
     if (existing.error?.status === 429) return privateJson({ error: "rate_limit" }, 429);
     if (existing.error?.code === "invalid_credentials") return privateJson({ error: "coach_existing_login" }, 409);
     if (existing.error?.code === "email_not_confirmed") return privateJson({ error: "coach_existing_unconfirmed" }, 409);

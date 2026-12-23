@@ -83,3 +83,26 @@ NEXT_BUILD_DIR=.next-auth-qa npm run start -- --port 3100
 ```
 
 Test runner defaults to `http://localhost:3100`; override with `AUTH_TEST_ORIGIN` when necessary.
+
+## Cloudflare Turnstile rollout
+
+1. Create a Managed Turnstile widget for the public website's production hostnames.
+   Use [Cloudflare test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/) for local testing.
+2. Set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` at web build time and
+   `TURNSTILE_SECRET_KEY` on the web server, then rebuild and deploy. With these
+   keys the web API validates tokens via Siteverify before login (including coach
+   login), signup, confirmation resend, password recovery, and coach registration.
+   Coach code delivery through Resend also requires verification.
+3. Test the Indonesian and English forms, including requesting a fresh token for
+   resend. Verify missing, invalid, expired, and already-used tokens are rejected.
+   Use a controlled inbox to check confirmation, recovery, and coach code delivery.
+4. For protection on direct Supabase Auth requests, coordinate rollout across
+   every client of the project. The local web and admin dashboard configurations
+   currently reference the same Supabase project, and the admin login needs
+   CAPTCHA support before enabling the project-wide setting. In the coordinated
+   rollout, enable Turnstile in Supabase Auth Bot and Abuse Protection with the
+   matching secret and deploy the web with `TURNSTILE_SUPABASE_AUTH=true`.
+   Supabase then validates the Auth tokens, including confirmation resend.
+   Keep the web server secret configured for coach code delivery. Test admin
+   login and requests to Supabase Auth without a token before closing the rollout.
+   Until this step, protection covers requests handled by the web API.
