@@ -4,7 +4,7 @@ export default function CoachCampaignTag({ locale }: { locale: string }) {
   return (
     <span className="coach-campaign-tag">
       <FiTag aria-hidden="true" />
-      {locale === "en" ? "Campaign Participant" : "Peserta Campaign"}
+      {locale === "en" ? "Campaign Participant" : "Aktif campaign"}
     </span>
   );
 }

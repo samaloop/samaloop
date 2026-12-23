@@ -36,7 +36,7 @@ export default function CoachCampaignToggle({ initialActive, locale }: {
   return (
     <section className={styles.campaignSetting} aria-labelledby="coach-campaign-title">
       <div>
-        <h2 id="coach-campaign-title">{en ? "Campaign Participant" : "Peserta Campaign"}</h2>
+        <h2 id="coach-campaign-title">{en ? "Campaign Participant" : "Aktif campaign"}</h2>
         <p id="coach-campaign-help" className={styles.campaignHelp}>
           {en ? "Show the blue campaign tag on your profile and coach card." : "Tampilkan tag campaign biru di profil dan kartu coach Anda."}
         </p>
