@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
 
   const isCoach = kind === "coaches";
   const view = isCoach ? "dashboard_coach_account_directory" : "dashboard_public_account_directory";
-  const fields = isCoach ? "id,name,email,phone" : "id,name,email,phone,gender,registered_at";
+  const fields = isCoach ? "id,name,email,phone,campaign_active" : "id,name,email,phone,gender,registered_at";
   const first = (page - 1) * pageSize;
   let query = db.from(view).select(fields, { count: "exact" });
   if (search) query = query.ilike("name", `%${search.replace(/[\\%_*]/g, "\\$&")}%`);

@@ -13,6 +13,7 @@ type Account = {
   name: string | null;
   email: string | null;
   phone: string | null;
+  campaign_active?: boolean;
   gender?: string | null;
   registered_at?: string | null;
 };
@@ -97,7 +98,7 @@ export default function AccountDirectory({ params }: { params: { kind: string } 
                 <thead className="table-light">
                   <tr>
                     <th scope="col">Nama</th><th scope="col">Email</th><th scope="col">Nomor telepon</th>
-                    {!isCoach && <><th scope="col">Jenis kelamin</th><th scope="col">Tanggal registrasi</th></>}
+                    {isCoach ? <th scope="col">Status Campaign</th> : <><th scope="col">Jenis kelamin</th><th scope="col">Tanggal registrasi</th></>}
                   </tr>
                 </thead>
                 <tbody>
@@ -106,7 +107,9 @@ export default function AccountDirectory({ params }: { params: { kind: string } 
                       <th scope="row" className="fw-semibold text-break">{account.name || "—"}</th>
                       <td className="text-break">{account.email || "—"}</td>
                       <td className="text-nowrap">{account.phone || "—"}</td>
-                      {!isCoach && (
+                      {isCoach ? (
+                        <td className="text-nowrap">{account.campaign_active === true ? "Aktif" : account.campaign_active === false ? "Tidak aktif" : "—"}</td>
+                      ) : (
                         <>
                           <td>{account.gender || "—"}</td>
                           <td className="text-nowrap">{account.registered_at ? dates.format(new Date(account.registered_at)) : "—"}</td>
@@ -115,7 +118,7 @@ export default function AccountDirectory({ params }: { params: { kind: string } 
                     </tr>
                   ))}
                   {!data.rows.length && (
-                    <tr><td colSpan={isCoach ? 3 : 5} className="py-4 text-center text-muted">
+                    <tr><td colSpan={isCoach ? 4 : 5} className="py-4 text-center text-muted">
                       {search ? "Nama tidak ditemukan." : "Belum ada akun."}
                     </td></tr>
                   )}
